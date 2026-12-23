@@ -106,6 +106,12 @@ public:
 	bool FingerDown(const Point &p, int fid);
 	bool FingerUp(const Point &p, int fid);
 	bool FingerMove(const Point &p, int fid);
+	// Check if a screen position is on the onscreen joystick (if it is enabled).
+	static bool IsOnJoystick(const Point &p);
+	// Get the flagship's position on the screen, and how close to it a touch must
+	// be to count as touching it. The radius is zero if it can't be touched.
+	Point FlagshipScreenPosition() const;
+	double FlagshipTouchRadius() const;
 
 	// Break targeting on all projectiles between the player and the given
 	// government; gov projectiles stop targeting the player and player's

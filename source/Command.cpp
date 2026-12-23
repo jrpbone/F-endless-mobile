@@ -127,6 +127,8 @@ void Command::InitIcons()
 	iconName[Command::HARVEST] = "ui/icon_fleet_harvest";
 	iconName[Command::AMMO] = "ui/icon_ammo_usage";
 	iconName[Command::STOP] = "ui/icon_fleet_stop";
+	iconName[Command::NEAREST] = "ui/icon_target";
+	iconName[Command::AFTERBURNER] = "ui/icon_afterburner";
 	iconName[Command::PAUSE] = "ui/icon_pause";
 
 	iconName[Command::FLEET_FORMATION] = "ui/icon_fleet_formation";

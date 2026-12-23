@@ -15,6 +15,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MainPanel.h"
 
+#include "AI.h"
+#include "Screen.h"
+#include "TouchScreen.h"
 #include "BoardingPanel.h"
 #include "Command.h"
 #include "CrashState.h"
@@ -61,6 +64,11 @@ using namespace std;
 
 namespace {
 	const double MINIMUM_DRAG_BOX_SIZE = 25.;
+
+	// Hold the flagship for this many milliseconds, or drag away from it by this
+	// many pixels, to open the action wheel.
+	const Uint32 SHIP_MENU_HOLD_TIME = 300;
+	const double SHIP_MENU_DRAG = 20.;
 }
 
 
@@ -145,9 +153,18 @@ void MainPanel::Step()
 		isActive = !ShowHelp(false);
 
 	// Poll zones for any commands that should also be active.
-	Command zoneCommands = GetUI().ZoneCommands();
+	Command zoneCommands = GetUI().ZoneCommands(GetUI().IsTop(this));
 	if(!(zoneCommands == Command()))
 		Command::InjectOnceNoEvent(zoneCommands);
+
+	// If the player is holding their ship, open the action wheel.
+	if(!isActive)
+		shipFinger = -1;
+	else if(shipFinger != -1 && SDL_GetTicks() - shipFingerTime >= SHIP_MENU_HOLD_TIME)
+	{
+		ShowShipMenu();
+		isActive = false;
+	}
 
 	engine.Step(isActive);
 
@@ -191,6 +208,14 @@ void MainPanel::Draw()
 			isDragging = false;
 	}
 
+	// Show that the ship is being held, and how long until the wheel opens.
+	if(shipFinger != -1)
+	{
+		double held = min(1., (SDL_GetTicks() - shipFingerTime) / static_cast<double>(SHIP_MENU_HOLD_TIME));
+		RingShader::Draw(engine.FlagshipScreenPosition(), engine.FlagshipTouchRadius() + 10., 2.f, held,
+			*GameData::Colors().Get("medium"));
+	}
+
 	bool isActive = (GetUI().Top().get() == this);
 	if (isActive && Preferences::Has("Show buttons on map"))
 	{
@@ -203,6 +228,7 @@ void MainPanel::Draw()
 			info.SetCondition("min zoom");
 		if(player.Flagship())
 		{
+			info.SetCondition("has flagship");
 			if (player.Flagship()->GetTargetStellar())
 			{
 				info.SetCondition("can hail");
@@ -494,7 +520,22 @@ bool MainPanel::FingerDown(int x, int y, int fid)
 		// Check for zoom events
 		if(zoomGesture.FingerDown(Point(x, y), fid))
 		{
+			shipFinger = -1;
 			return true;
+		}
+		// Check for a finger on the flagship. Don't tell the engine about it yet,
+		// because it would clear the target that the player may want to act on.
+		if(shipFinger == -1 && Preferences::Has("Show buttons on map"))
+		{
+			engine.Wait();
+			if(Point(x, y).Distance(engine.FlagshipScreenPosition()) < engine.FlagshipTouchRadius())
+			{
+				shipFinger = fid;
+				shipFingerStart = Point(x, y);
+				shipFingerPosition = shipFingerStart;
+				shipFingerTime = SDL_GetTicks();
+				return true;
+			}
 		}
 	}
 
@@ -515,6 +556,14 @@ bool MainPanel::FingerMove(int x, int y, int fid)
 		return true;
 	}
 
+	if(fid == shipFinger)
+	{
+		shipFingerPosition = Point(x, y);
+		if(shipFingerPosition.Distance(shipFingerStart) > SHIP_MENU_DRAG)
+			ShowShipMenu();
+		return true;
+	}
+
 	return engine.FingerMove(Point(x, y), fid);
 }
 
@@ -522,10 +571,16 @@ bool MainPanel::FingerMove(int x, int y, int fid)
 
 bool MainPanel::FingerUp(int x, int y, int fid)
 {
-	if(zoomGesture.FingerUp(Point(x, y), fid))
+	bool wasZoom = zoomGesture.FingerUp(Point(x, y), fid);
+	if(fid == shipFinger)
 	{
-		return true;
+		// This was a tap, not a hold. Handle it like any other tap.
+		shipFinger = -1;
+		engine.FingerDown(Point(x, y), fid);
+		return engine.FingerUp(Point(x, y), fid);
 	}
+	if(wasZoom)
+		return true;
 	return engine.FingerUp(Point(x, y), fid);
 }
 
@@ -618,6 +673,73 @@ bool MainPanel::ControllerButtonDown(SDL_GameControllerButton	button)
 		return true;
 	}
 	return false;
+}
+
+
+
+// Open a wheel of actions around the flagship. The player drags the finger that
+// is holding the ship onto an action, and lifts it to choose that action.
+void MainPanel::ShowShipMenu()
+{
+	int fid = shipFinger;
+	shipFinger = -1;
+	// The wheel will receive the rest of this finger's events.
+	zoomGesture.FingerUp(shipFingerPosition, fid);
+	TouchScreen::CancelGesture();
+
+	engine.Wait();
+	const Ship *flagship = player.Flagship();
+	if(!flagship || flagship->IsDestroyed())
+		return;
+
+	auto *menu = new RadialSelectionPanel();
+	menu->ReleaseWithFingerUp(shipFingerPosition, fid);
+	menu->SetPosition(engine.FlagshipScreenPosition());
+	menu->SetRadius(min(150., Screen::Height() * .5 - 45.));
+
+	const auto add = [menu](const Command &command, const string &description)
+	{
+		menu->AddOption(command.Icon(), description, [command]() { Command::InjectOnce(command, true); });
+	};
+
+	// Actions for the targeted ship.
+	shared_ptr<Ship> target = flagship->GetTargetShip();
+	if(target)
+	{
+		const string name = target->GivenName().empty() ? target->DisplayModelName() : target->GivenName();
+		add(Command::HAIL, "Talk to " + name);
+		if(AI::CanBoard(*flagship, *target))
+			add(Command::BOARD, "Board " + name);
+		if(flagship->Attributes().Get("cargo scan power") || flagship->Attributes().Get("outfit scan power"))
+			add(Command::SCAN, "Scan " + name);
+	}
+
+	// Actions for the targeted planet, or for any planet if none is targeted.
+	const StellarObject *stellar = flagship->GetTargetStellar();
+	if(stellar && stellar->HasValidPlanet())
+	{
+		const string name = stellar->DisplayName();
+		if(!stellar->GetPlanet()->IsWormhole())
+			add(Command::HAIL_PLANET, "Talk to " + name);
+		add(Command::LAND, (stellar->GetPlanet()->IsWormhole() ? "Enter " : "Land on ") + name);
+	}
+	else
+		add(Command::LAND, "Land");
+
+	// Actions for the flagship itself.
+	add(Command::NEAREST, "Target nearest enemy");
+	if(flagship->Attributes().Get("asteroid scan power"))
+		menu->AddOption("asteroid/small rock/spin", "Target nearest asteroid",
+			[]() { Command::InjectOnce(Command::NEAREST_ASTEROID, true); });
+	if(flagship->Attributes().Get("hyperdrive") || flagship->Attributes().Get("jump drive"))
+		add(Command::JUMP, "Hyperspace jump");
+	add(Command::STOP, "Stop");
+	if(flagship->Attributes().Get("cloak"))
+		add(Command::CLOAK, "Cloak");
+	add(Command::MAP, "Star map");
+	add(Command::INFO, "Player info");
+
+	GetUI().Push(menu);
 }
 
 

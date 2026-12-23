@@ -3486,6 +3486,39 @@ interface "main buttons" bottom right
 		"Fleet: Toggle Formation"
 		"Initiate fleet jump"
 
+	visible if "can afterburner"
+	sprite "ui/round_button_bg"
+		center -40 -182
+		dimensions 58 58
+	sprite "ui/icon_afterburner"
+		center -40 -182
+		dimensions 44 44
+	button "Fire afterburner"
+		center -40 -182
+		radius 27
+
+	visible if "can land"
+	sprite "ui/round_button_bg"
+		center -285 -142
+		dimensions 54 54
+	sprite "ui/icon_land"
+		center -285 -142
+		dimensions 36 36
+	button "Land on planet / station"
+		center -285 -142
+		radius 25
+
+	visible if "has flagship"
+	sprite "ui/round_button_bg"
+		center -226 -142
+		dimensions 54 54
+	sprite "ui/icon_target"
+		center -226 -142
+		dimensions 40 40
+	button "Select nearest hostile ship"
+		center -226 -142
+		radius 25
+
 	# Overlayed on target display, but the hud doesn't have a panel, so to
 	# handle input, we put it here instead.
 	visible

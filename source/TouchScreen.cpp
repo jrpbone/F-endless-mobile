@@ -20,8 +20,8 @@ PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 
 namespace
 {
-	std::map<SDL_FingerID, Point> g_fingers;
-	std::vector<Point> g_finger_points;
+	std::map<SDL_FingerID, TouchScreen::Finger> g_fingers;
+	std::vector<TouchScreen::Finger> g_finger_points;
 	std::mutex g_finger_points_mutex;
 	Gesture g_gesture;
 
@@ -44,12 +44,18 @@ void TouchScreen::Handle(const SDL_Event &event)
 	{
 	case SDL_FINGERDOWN:
 		pos = ToScreenCoordinates(event.tfinger);
-		g_fingers[event.tfinger.fingerId] = pos;
+		g_fingers[event.tfinger.fingerId] = {pos, pos};
 		g_gesture.Start(pos.X(), pos.Y(), event.tfinger.fingerId);
 		break;
 	case SDL_FINGERMOTION:
 		pos = ToScreenCoordinates(event.tfinger);
-		g_fingers[event.tfinger.fingerId] = pos;
+		{
+			auto it = g_fingers.find(event.tfinger.fingerId);
+			if(it == g_fingers.end())
+				g_fingers[event.tfinger.fingerId] = {pos, pos};
+			else
+				it->second.position = pos;
+		}
 		g_gesture.Add(pos.X(), pos.Y(), event.tfinger.fingerId);
 		break;
 	case SDL_FINGERUP:
@@ -61,7 +67,7 @@ void TouchScreen::Handle(const SDL_Event &event)
 	default:
 		return;
 	}
-	static std::vector<Point> s_points;
+	static std::vector<Finger> s_points;
 	s_points.clear();
 	for(auto& kv: g_fingers)
 		s_points.push_back(kv.second);
@@ -86,8 +92,10 @@ std::vector<Point> TouchScreen::Points()
 {
 	// Could use SDL_GetTouchFinger(), but a first cut didn't work right, and
 	// its hard to troubleshoot on a desktop with no touchscreen.
-	std::lock_guard<std::mutex> lock(g_finger_points_mutex);
-	return g_finger_points;
+	std::vector<Point> points;
+	for(const Finger &finger : Fingers())
+		points.push_back(finger.position);
+	return points;
 
 	//std::vector<Point> ret;
 	//for(int d = 0; d < SDL_GetNumTouchDevices(); ++d)
@@ -107,4 +115,14 @@ std::vector<Point> TouchScreen::Points()
 	//	}
 	//}
 	//return ret;
+}
+
+
+
+// Return every finger currently touching the screen, including where each one
+// first touched it, so that a control can keep hold of the finger that began on it.
+std::vector<TouchScreen::Finger> TouchScreen::Fingers()
+{
+	std::lock_guard<std::mutex> lock(g_finger_points_mutex);
+	return g_finger_points;
 }

@@ -23,10 +23,18 @@ PARTICULAR PURPOSE.  See the GNU General Public License for more details.
 class TouchScreen
 {
 public:
+   // A finger that is currently down, and where it first touched the screen.
+   struct Finger
+   {
+      Point start;
+      Point position;
+   };
+
    static void Handle(const SDL_Event& event);
    static void CancelGesture();
 
    static std::vector<Point> Points();
+   static std::vector<Finger> Fingers();
 };
 
 

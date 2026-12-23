@@ -51,20 +51,6 @@ namespace
 	{
 		return b > a ? b - a : b + 2 * PI - a;
 	}
-
-	// is an angle within two other angles?
-	bool AngleWithin(float a, float left, float right)
-	{
-		if(right < left)
-		{
-			right += 2 * PI;
-		}
-		if(a < left)
-		{
-			a += 2 * PI;
-		}
-		return left <= a && a < right;
-	}
 }
 
 
@@ -305,16 +291,12 @@ void RadialSelectionPanel::MoveCursor(const Point& p)
 		relativePosition = relativePosition.Unit();
 		// 0 degrees is up, so args are rotated counter-clockwise 90 degrees
 		float pointAngle = AngleClamp(SDL_atan2f(relativePosition.X(), -relativePosition.Y()));
-		float testAngle = AngleClamp(m_startAngle - m_angleDelta / 2);
-		for(m_selected_idx = 0; m_selected_idx < static_cast<int>(m_options.size()); ++m_selected_idx)
-		{
-			float nextAngle = AngleClamp(testAngle + m_angleDelta);
-			if(AngleWithin(pointAngle, testAngle, nextAngle))
-			{
-				break;
-			}
-			testAngle = nextAngle;
-		}
+		// Each option covers an equal slice, centered on its icon. Work out the
+		// slice directly, so that there are no gaps between neighboring options.
+		float relativeAngle = AngleClamp(pointAngle - (m_startAngle - m_angleDelta / 2));
+		m_selected_idx = static_cast<int>(relativeAngle / m_angleDelta);
+		if(m_selected_idx >= static_cast<int>(m_options.size()))
+			m_selected_idx = -1;
 	}
 }
 

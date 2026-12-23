@@ -258,7 +258,7 @@ void Preferences::Load()
 	settings["fullscreen"] = true;
 	settings["Show buttons on map"] = true;
 	autoFireIndex = 1; // "on"
-	settings["Onscreen Joystick"] = false;
+	settings["Onscreen Joystick"] = true;
 	settings["Automatic chase"] = true;
 
 	// Default to "Reduced graphics" if the device has less than 2 gig of ram

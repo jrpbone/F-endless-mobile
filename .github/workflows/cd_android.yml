@@ -27,7 +27,12 @@ jobs:
     - name: Compile Android
       run: |
         mkdir -p ~/.android/
-        echo $DEBUG_CERTIFICATE | base64 -d > ~/.android/debug.keystore
+        # Forks may not have this secret. Create a temporary debug key if so.
+        if [ -n "$DEBUG_CERTIFICATE" ]; then
+          echo $DEBUG_CERTIFICATE | base64 -d > ~/.android/debug.keystore
+        else
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+        fi
         cd android/app && sh ./download_build_dependencies.sh
         cd .. && ./gradlew --no-daemon assemble
     - name: Upload apks

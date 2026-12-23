@@ -71,6 +71,8 @@ private:
 	bool ShowHailPanel(bool planet_only = false);
 	bool ShowHelp(bool force);
 	void StepEvents(bool &isActive);
+	// Open the wheel of actions around the player's ship.
+	void ShowShipMenu();
 
 
 private:
@@ -98,4 +100,10 @@ private:
 
 	// track zoom gestures
 	ZoomGesture zoomGesture;
+
+	// Track a finger that is holding the flagship, to open the action wheel.
+	int shipFinger = -1;
+	Point shipFingerStart;
+	Point shipFingerPosition;
+	Uint32 shipFingerTime = 0;
 };

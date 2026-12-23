@@ -85,6 +85,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
+	// How far the onscreen joystick must move, as a fraction of its radius, to steer.
+	constexpr double JOYSTICK_DEAD_ZONE = .15;
+
 	int RadarType(const Ship &ship, int step)
 	{
 		if(ship.GetPersonality().IsTarget() && !ship.IsDestroyed())
@@ -1374,7 +1377,15 @@ void Engine::Draw() const
 	}
 
 	// Draw escort status.
-	escorts.Draw(hud->GetBox("escorts"));
+	Rectangle escortBox = hud->GetBox("escorts");
+	if(Preferences::Has("Onscreen Joystick"))
+	{
+		// Don't let the escort list run underneath the joystick.
+		double joystickTop = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick").Top();
+		if(escortBox.Bottom() > joystickTop && escortBox.Top() < joystickTop)
+			escortBox = Rectangle::WithCorners(escortBox.TopLeft(), Point(escortBox.Right(), joystickTop));
+	}
+	escorts.Draw(escortBox);
 
 	// Draw a onscreen joystick in the bottom left corner, if enabled
 	if(Preferences::Has("Onscreen Joystick"))
@@ -1467,7 +1478,8 @@ bool Engine::FingerDown(const Point &p, int fid)
 		isTouch = true;
 		isFingerDown = fid;
 		auto now = std::chrono::steady_clock::now();
-		if (now - last_tap_stamp < std::chrono::milliseconds(500))
+		// If there is a joystick, only double taps on the joystick itself count.
+		if(!Preferences::Has("Onscreen Joystick") && now - last_tap_stamp < std::chrono::milliseconds(500))
 		{
 			isDoubleTap = true;
 		}
@@ -1488,7 +1500,8 @@ bool Engine::FingerUp(const Point &p, int fid)
 	{
 		isTouch = true;
 		isFingerDown = -1;
-		isDoubleTap = false;
+		if(!Preferences::Has("Onscreen Joystick"))
+			isDoubleTap = false;
 
 		// Determine if the point was within the radar display.
 		const Interface *hud = GameData::Interfaces().Get("hud");
@@ -2560,8 +2573,9 @@ void Engine::HandleMouseClicks()
 				flagship->SetTargetStellar(nullptr);
 				player.SelectShips({}, false);
 			}
-			else
+			else if(!Preferences::Has("Onscreen Joystick"))
 			{
+				// With the joystick enabled, only the joystick steers.
 				touchMoveActive = true;
 			}
 		}
@@ -2584,40 +2598,39 @@ void Engine::HandleTouchEvents()
 	{
 		const Interface *mapButtonUi = GameData::Interfaces().Get("main buttons");
 		Rectangle bounds = mapButtonUi->GetBox("onscreen joystick");
+		double radius = bounds.Width() / 2;
 
 		bool touchMoveWasActive = touchMoveActive;
 		touchMoveActive = false;
 		touchMoveVector = Point();
-		auto fingers = TouchScreen::Points();
-		if(fingers.empty())
-			isDoubleTap = false;
-		for(const Point& p: fingers)
+		for(const TouchScreen::Finger &finger : TouchScreen::Fingers())
 		{
-			// We want the initial touch event to be strictly within the
-			// bounds of the joystick ring, but afterwards, allow it to
-			// go up to 2x radius outside the ring before dropping it.
-			// Don't let the point leave the bounds of the ring
-			Point jspos = p - bounds.Center();
-			double radius = bounds.Width() / 2;
-			if(jspos.LengthSquared() < (touchMoveWasActive ? radius * radius * 4 : radius * radius))
+			// The joystick belongs to the finger that first touched down on it,
+			// no matter how far that finger moves. Other fingers are free to
+			// press buttons or select targets without disturbing the steering.
+			if(!IsOnJoystick(finger.start))
+				continue;
+
+			touchMoveVector = (finger.position - bounds.Center()) / radius;
+			if(!touchMoveWasActive)
 			{
-				touchMoveVector = jspos / radius;
-				if(!touchMoveWasActive)
-				{
-					auto now = std::chrono::steady_clock::now();
-					isDoubleTap = now - last_virtual_joystick_tap_stamp < std::chrono::milliseconds(500);
-					last_virtual_joystick_tap_stamp = now;
-				}
-				touchMoveActive = true;
+				auto now = std::chrono::steady_clock::now();
+				isDoubleTap = now - last_virtual_joystick_tap_stamp < std::chrono::milliseconds(500);
+				last_virtual_joystick_tap_stamp = now;
+			}
+			touchMoveActive = true;
+			// Ignore tiny offsets, so resting a thumb on the stick won't turn the ship.
+			if(touchMoveVector.Length() > JOYSTICK_DEAD_ZONE)
 				HandleJoystickMovement(touchMoveVector * 32767);
 
-				// If we are outside the ring bounds, activate the afterburner
-				if(isDoubleTap)
-					activeCommands |= Command::AFTERBURNER;
+			// Double tap and hold the joystick to use the afterburner.
+			if(isDoubleTap)
+				activeCommands |= Command::AFTERBURNER;
 
-				break; // only consider the first point we find
-			}
+			break;
 		}
+		if(!touchMoveActive)
+			isDoubleTap = false;
 	}
 	else if(isTouch)
 	{
@@ -2637,6 +2650,36 @@ void Engine::HandleTouchEvents()
 				HandleJoystickMovement(fingers.front().Unit() * 32767);
 		}
 	}
+}
+
+
+
+bool Engine::IsOnJoystick(const Point &p)
+{
+	if(!Preferences::Has("Onscreen Joystick"))
+		return false;
+	Rectangle bounds = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick");
+	return p.Distance(bounds.Center()) <= bounds.Width() / 2;
+}
+
+
+
+Point Engine::FlagshipScreenPosition() const
+{
+	const Ship *flagship = player.Flagship();
+	return flagship ? (flagship->Position() - camera.Center()) * zoom : Point();
+}
+
+
+
+double Engine::FlagshipTouchRadius() const
+{
+	const Ship *flagship = player.Flagship();
+	if(!flagship || flagship->IsDestroyed() || !flagship->GetSystem())
+		return 0.;
+	// Small ships still need a finger-sized target, and big ones shouldn't
+	// cover so much of the screen that nothing else can be touched.
+	return min(110., max(45., flagship->Radius() * zoom));
 }
 
 
