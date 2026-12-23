@@ -95,7 +95,6 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/BankPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/shader/BatchDrawList.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/shader/BatchShader.cpp
-   ${CMAKE_SOURCE_DIR}/../../../source/Bitset.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/BoardingPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Body.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/BookEntry.cpp
@@ -126,7 +125,6 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/Depreciation.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/DialogPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/DialogSettings.cpp
-   ${CMAKE_SOURCE_DIR}/../../../source/Dictionary.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/DistanceCalculationSettings.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/DistanceMap.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Distribution.cpp
@@ -196,6 +194,15 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/MenuPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/ButtonLayout.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/ButtonLayoutPanel.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/CapacityList.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/ConditionAlias.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/FleetPlacement.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/ListDialogPanel.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/Orbit.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/Setting.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/data_structures/Bitset.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/data_structures/Dictionary.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/data_structures/StringInterner.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/MessageLogPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Message.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Messages.cpp
@@ -280,7 +287,6 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/Statistics.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/StellarObject.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/StellarObjectSpriteData.cpp
-   ${CMAKE_SOURCE_DIR}/../../../source/StringInterner.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Swizzle.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/System.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/TableArea.cpp

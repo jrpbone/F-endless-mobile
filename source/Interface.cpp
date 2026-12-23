@@ -149,7 +149,7 @@ void Interface::Load(const DataNode &node)
 			else if(key == "fill" || key == "line")
 			{
 				if(key == "line")
-					child.PrintTrace("\"line\" is deprecated, use \"fill\" instead:");
+					child.PrintTrace(R"("line" is deprecated, use "fill" instead:)");
 				elements.push_back(make_unique<FillElement>(child, anchor));
 			}
 			else if(key == "uirect")
@@ -602,16 +602,15 @@ Interface::TextElement::TextElement(const DataNode &node, const Point &globalAnc
 	isDynamic = (key.ends_with("string") || key.ends_with("dynamic button"));
 	if(key.ends_with("button") || key.ends_with("dynamic button"))
 	{
-		const std::string& token = node.Token(1);
-		if (token.size() == 1)
-		{
-			buttonKey = token.front();
-		}
+		const string &value = node.Token(1);
+		if(value.size() == 1)
+			buttonKey = value.front();
 		else
 		{
-			command = Command::Get(token);
-			if (command == Command::NONE)
-				node.PrintTrace("\"" + token + "\" is not a valid command");
+			command = Command(value);
+			if(!command)
+				node.PrintTrace("\"" + value + "\" is not a recognized command. Button values should either be a "
+					"single character or the name of a valid command:");
 		}
 		if(node.Size() >= 3)
 			str = node.Token(2);
@@ -931,11 +930,11 @@ void Interface::BarElement::Draw(const Rectangle &rect, const Information &info,
 
 			// Rounded lines have a bit of padding, so account for that here.
 			float d = (to - from).Length() / 2.;
-			float twidth = d < width ? width * d / 2. : width;
-			from += unit * twidth;
-			to -= unit * twidth;
+			float tWidth = d < width ? width * d / 2. : width;
+			from += unit * tWidth;
+			to -= unit * tWidth;
 
-			LineShader::DrawGradient(from, to, twidth, nFromColor, nToColor);
+			LineShader::DrawGradient(from, to, tWidth, nFromColor, nToColor);
 		}
 	}
 }

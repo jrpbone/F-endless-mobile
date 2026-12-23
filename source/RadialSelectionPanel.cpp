@@ -21,7 +21,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "shader/LineShader.h"
 #include "shader/OutlineShader.h"
 #include "shader/RingShader.h"
-#include "Set.h"
+#include "data_structures/Set.h"
 #include "image/Sprite.h"
 #include "image/SpriteSet.h"
 #include "shader/SpriteShader.h"

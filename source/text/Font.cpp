@@ -28,15 +28,14 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <cstring>
 
 using namespace std;
 
 namespace {
 	bool showUnderlines = false;
-	const int KERN = 2;
-	const float UNDERLINE_OFFSET = 2.f;
+	constexpr int KERN = 2;
+	constexpr float UNDERLINE_OFFSET = 2.f;
 
 	/// Shared VAO and VBO quad (0,0) -> (1,1)
 	GLuint vao = 0;
@@ -154,7 +153,7 @@ void Font::DrawAliased(const string &str, double x, double y, const Color &color
 	bool isAfterSpace = true;
 	bool underlineChar = false;
 	bool doubleUnderlineChar = false;
-	const int underscoreGlyph = max(0, min(GLYPHS - 1, '_' - 32));
+	constexpr int underscoreGlyph = max(0, min(GLYPHS - 1, '_' - 32));
 
 	for(char c : str)
 	{
@@ -251,7 +250,7 @@ int Font::Space() const noexcept
 
 void Font::ShowUnderlines(bool show) noexcept
 {
-	showUnderlines = show || Preferences::Has("Always underline shortcuts");
+	showUnderlines = show || Preferences::Has(Preferences::UNDERLINE_SHORTCUTS);
 }
 
 
@@ -471,9 +470,9 @@ string Font::TruncateText(const DisplayText &text, int &width) const
 string Font::TruncateBack(const string &str, int &width) const
 {
 	return TruncateEndsOrMiddle(str, width,
-		[](const string &str, int charCount)
+		[](const string &s, int charCount)
 		{
-			return str.substr(0, charCount) + "...";
+			return s.substr(0, charCount) + "...";
 		});
 }
 
@@ -482,9 +481,9 @@ string Font::TruncateBack(const string &str, int &width) const
 string Font::TruncateFront(const string &str, int &width) const
 {
 	return TruncateEndsOrMiddle(str, width,
-		[](const string &str, int charCount)
+		[](const string &s, int charCount)
 		{
-			return "..." + str.substr(str.size() - charCount);
+			return "..." + s.substr(s.size() - charCount);
 		});
 }
 
@@ -493,16 +492,16 @@ string Font::TruncateFront(const string &str, int &width) const
 string Font::TruncateMiddle(const string &str, int &width) const
 {
 	return TruncateEndsOrMiddle(str, width,
-		[](const string &str, int charCount)
+		[](const string &s, int charCount)
 		{
-			return str.substr(0, (charCount + 1) / 2) + "..." + str.substr(str.size() - charCount / 2);
+			return s.substr(0, (charCount + 1) / 2) + "..." + s.substr(s.size() - charCount / 2);
 		});
 }
 
 
 
 string Font::TruncateEndsOrMiddle(const string &str, int &width,
-	function<string(const string &, int)> getResultString) const
+	const function<string(const string &, int)> &getResultString) const
 {
 	int firstWidth = WidthRawString(str.c_str());
 	if(firstWidth <= width)

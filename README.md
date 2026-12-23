@@ -82,6 +82,8 @@ For the original port, use [F-Droid](https://f-droid.org/packages/com.github.the
 
 ## Status
 
+This fork includes the original game's changes up to December 22, 2026 (version 0.11.5-alpha). That is a development version, so back up your saves before updating.
+
 The new controls were tested with simulated touches in a desktop build. Testing on real Android devices is still in progress, so expect some rough edges. Report control problems in [this fork](https://github.com/jrpbone/F-endless-mobile), not to the original projects.
 
 ## Build
