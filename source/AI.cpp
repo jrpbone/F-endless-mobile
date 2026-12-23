@@ -4564,7 +4564,7 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 			ship.SetTargetStellar(system->FindStellar(bestDestination));
 	}
 
-	// Tapping the target display selects the next ship. A double tap clears the target.
+	// A double tap on the target display clears the target. A single tap does nothing.
 	if(activeCommands.Has(Command::TAP_TARGET))
 	{
 		auto now = chrono::steady_clock::now();
@@ -4576,10 +4576,7 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 			lastTargetTap = {};
 		}
 		else
-		{
 			lastTargetTap = now;
-			activeCommands |= Command::TARGET;
-		}
 	}
 
 	if(activeCommands.Has(Command::NEXT_HOSTILE | Command::NEXT_FRIENDLY))

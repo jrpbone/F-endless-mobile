@@ -31,7 +31,6 @@ Endless Sky is a 2D space trading and combat game. Start with a small ship, then
 | Attack, missiles, star map, jump, land | Buttons on the right |
 | Target the next enemy or friendly ship | Their buttons on the right |
 | Target a ship or planet | Tap it |
-| Next target | Tap the target circle |
 | Clear the target | Double tap the target circle |
 | Ship wheel | Hold your own ship, or drag away from it |
 | Fleet orders | Hold or tap the fleet button (shown when you have escorts) |

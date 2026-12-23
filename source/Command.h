@@ -66,7 +66,7 @@ public:
 	static const Command FLEET_JUMP;
 	static const Command TARGET;
 	static const Command NEAREST;
-	// Mobile specific: cycle through ships by distance, or tap the target display.
+	// Mobile specific: cycle through ships by distance, or double tap the target display to clear it.
 	static const Command NEXT_HOSTILE;
 	static const Command NEXT_FRIENDLY;
 	static const Command TAP_TARGET;
