@@ -881,6 +881,8 @@ void Ship::Load(const DataNode &node, const ConditionsStore *playerConditions)
 		}
 		else if(key == "formation" && hasValue)
 			formationPattern = GameData::Formations().Get(child.Token(1));
+		else if(key == "formation spot" && child.Size() >= 3)
+			formationSpot = Point(child.Value(1), child.Value(2));
 		else if(key == "remove" && hasValue)
 		{
 			if(child.Token(1) == "bays")
@@ -1488,6 +1490,8 @@ void Ship::Save(DataWriter &out) const
 		});
 		if(formationPattern)
 			out.Write("formation", formationPattern->TrueName());
+		if(formationSpot)
+			out.Write("formation spot", formationSpot->X(), formationSpot->Y());
 		if(currentSystem)
 			out.Write("system", currentSystem->TrueName());
 		else
@@ -4297,6 +4301,13 @@ const FormationPattern *Ship::GetFormationPattern() const
 
 
 
+const optional<Point> &Ship::GetFormationSpot() const
+{
+	return formationSpot;
+}
+
+
+
 void Ship::SetFleeing(bool fleeing)
 {
 	isFleeing = fleeing;
@@ -4384,6 +4395,20 @@ void Ship::SetParent(const shared_ptr<Ship> &ship)
 void Ship::SetFormationPattern(const FormationPattern *formationToSet)
 {
 	formationPattern = formationToSet;
+}
+
+
+
+void Ship::SetFormationSpot(const optional<Point> &spot)
+{
+	formationSpot = spot;
+}
+
+
+
+void Ship::SetSpeedLimit(double limit)
+{
+	speedLimit = limit;
 }
 
 
@@ -5640,6 +5665,9 @@ void Ship::DoMovement(bool &isUsingAfterburner)
 		}
 		acceleration = Point();
 	}
+	// If this ship is holding back for slower ships, ease down to their speed.
+	if(speedLimit > 0. && velocity.Length() > speedLimit)
+		velocity *= max(speedLimit / velocity.Length(), .985);
 }
 
 

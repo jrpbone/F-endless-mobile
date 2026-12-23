@@ -835,7 +835,7 @@ void Engine::Step(bool isActive)
 	const StellarObject *targetPlanet = nullptr;
 	if(flagship && !object && !isJumping && flagship->GetTargetStellar()
 			&& flagship->GetTargetStellar()->HasValidPlanet()
-			&& (flagship->Commands().Has(Command::LAND) || (!target && !targetAsteroid)))
+			&& ((flagship->Commands().Has(Command::LAND) && !showTargetWhileLanding) || (!target && !targetAsteroid)))
 	{
 		targetPlanet = flagship->GetTargetStellar();
 		target.reset();
@@ -1074,6 +1074,12 @@ void Engine::Step(bool isActive)
 			}
 		}
 	}
+
+	// While escorts are selected, show which places in the formation are taken.
+	formationMarkers.clear();
+	if(!player.SelectedEscorts().empty())
+		for(const Point &spot : ai.FormationSpots())
+			formationMarkers.push_back((spot - camera.Center()) * zoom);
 
 	// Draw crosshairs on all the selected ships.
 	for(const weak_ptr<Ship> &selected : player.SelectedEscorts())
@@ -1396,15 +1402,21 @@ void Engine::Draw() const
 	}
 
 	// Draw escort status.
-	escorts.Draw(hud->GetBox("escorts"));
+	Rectangle escortBox = hud->GetBox("escorts");
+	if(Preferences::Has("Show buttons on map") && Screen::Height() >= 860)
+		escortBox = GameData::Interfaces().Get("main buttons")->GetBox("escorts");
+	escorts.Draw(escortBox);
+
+	for(const Point &marker : formationMarkers)
+		RingShader::Draw(marker, 22., 1.5, 1., *GameData::Colors().Get("ship target pointer player"));
 
 	// The onscreen joystick is only visible while it is being used.
 	if(touchMoveActive && joystickFinger != -1)
 	{
 		double radius = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick").Width() / 2.;
 		Point thumb = touchMoveVector.LengthSquared() > 1. ? touchMoveVector.Unit() : touchMoveVector;
-		const Color &color = *GameData::Colors().Get(isDoubleTap ? "medium" : "dim");
-		RingShader::Draw(joystickOrigin, radius, isDoubleTap ? 4. : 2., 1., color);
+		const Color &color = *GameData::Colors().Get("dim");
+		RingShader::Draw(joystickOrigin, radius, 2., 1., color);
 		RingShader::Draw(joystickOrigin + thumb * radius, 48., 0., *GameData::Colors().Get("dimmer"));
 	}
 }
@@ -1479,13 +1491,6 @@ bool Engine::FingerDown(const Point &p, int fid)
 	{
 		isTouch = true;
 		isFingerDown = fid;
-		auto now = std::chrono::steady_clock::now();
-		// If there is a joystick, only double taps on the joystick itself count.
-		if(!Preferences::Has("Onscreen Joystick") && now - last_tap_stamp < std::chrono::milliseconds(500))
-		{
-			isDoubleTap = true;
-		}
-		last_tap_stamp = now;
 		LeftClick(p, false, false, 1);
 	}
 
@@ -1502,8 +1507,6 @@ bool Engine::FingerUp(const Point &p, int fid)
 	{
 		isTouch = true;
 		isFingerDown = -1;
-		if(!Preferences::Has("Onscreen Joystick"))
-			isDoubleTap = false;
 
 		// Determine if the point was within the radar display.
 		const Interface *hud = GameData::Interfaces().Get("hud");
@@ -2396,6 +2399,12 @@ void Engine::HandleKeyboardInputs()
 			&& !activeCommands.Has(Command::LAND | Command::JUMP | Command::BOARD | Command::STOP))
 		activeCommands |= Command::AUTOSTEER;
 
+	// While landing, the target display shows the planet until a ship is targeted.
+	if(activeCommands.Has(Command::LAND))
+		showTargetWhileLanding = false;
+	if(activeCommands.Has(Command::NEXT_HOSTILE | Command::NEXT_FRIENDLY | Command::TARGET | Command::NEAREST))
+		showTargetWhileLanding = true;
+
 	if(keyDown.Has(Command::PAUSE))
 	{
 		timePaused = !timePaused;
@@ -2426,12 +2435,44 @@ void Engine::HandleMouseClicks()
 		player.SetEscortDestination();
 	}
 
+	// If a tap was not followed by a second one, it was a request to remove the
+	// selected escorts from the formation.
+	constexpr auto DOUBLE_TAP_TIME = chrono::milliseconds(400);
+	if(hasFormationTap && chrono::steady_clock::now() - formationTapTime > DOUBLE_TAP_TIME)
+	{
+		hasFormationTap = false;
+		if(formationTapIsEmpty)
+		{
+			ai.ClearFormationSpots(true);
+			player.SelectEscort(nullptr, false);
+			if(flagship->GetTargetShip() && flagship->GetTargetShip()->IsYours())
+				flagship->SetTargetShip(nullptr);
+		}
+	}
+
 	// If there is no click event sent while the engine was active, bail out.
 	if(!doClick)
 		return;
+	const Point screenPoint = clickPoint;
 	// Scale the click point to the world coordinates.
 	clickPoint /= isRadarClick ? GameData::Interfaces().Get("hud")->GetValue("radar scale") : zoom;
 	clickPoint += camera.Center();
+
+	// A double tap gives the selected escorts a place in formation, no matter what
+	// happens to be passing behind that place.
+	const bool isFormationTap = isTouch && mouseButton == MouseButton::LEFT && !isRadarClick
+		&& !player.SelectedEscorts().empty();
+	if(isFormationTap && hasFormationTap && screenPoint.Distance(formationTapPoint) < 60.)
+	{
+		hasFormationTap = false;
+		ai.AssignFormationSpots(clickPoint);
+		// Deselect them, so that the next tap doesn't remove them again.
+		player.SelectEscort(nullptr, false);
+		if(flagship->GetTargetShip() && flagship->GetTargetShip()->IsYours())
+			flagship->SetTargetShip(nullptr);
+		return;
+	}
+	hasFormationTap = false;
 
 	// Check for clicks on stellar objects. Only left clicks apply, and the
 	// flagship must not be in the process of landing or taking off.
@@ -2529,6 +2570,7 @@ void Engine::HandleMouseClicks()
 			else
 			{
 				UI::PlaySound(UI::UISound::TARGET);
+				showTargetWhileLanding = true;
 				flagship->SetTargetShip(clickTarget);
 				if(clickTarget->IsYours())
 					player.SelectEscort(clickTarget.get(), hasShift);
@@ -2558,6 +2600,16 @@ void Engine::HandleMouseClicks()
 	{
 		UI::PlaySound(UI::UISound::TARGET);
 		ai.IssueMoveTarget(clickPoint, playerSystem);
+	}
+
+	// Wait to see if this is a double tap before acting on it.
+	if(isFormationTap && !(clickTarget && clickTarget->IsYours()))
+	{
+		hasFormationTap = true;
+		formationTapIsEmpty = !clickTarget && !clickedAsteroid && !clickedPlanet;
+		formationTapPoint = screenPoint;
+		formationTapTime = chrono::steady_clock::now();
+		return;
 	}
 
 	// Treat an "empty" click as a request to clear targets and selections.
@@ -2603,7 +2655,6 @@ void Engine::HandleTouchEvents()
 	{
 		double radius = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick").Width() / 2.;
 
-		bool touchMoveWasActive = touchMoveActive;
 		touchMoveActive = false;
 		touchMoveVector = Point();
 		for(const TouchScreen::Finger &finger : TouchScreen::Fingers())
@@ -2615,20 +2666,10 @@ void Engine::HandleTouchEvents()
 				continue;
 
 			touchMoveVector = (finger.position - joystickOrigin) / radius;
-			if(!touchMoveWasActive)
-			{
-				auto now = std::chrono::steady_clock::now();
-				isDoubleTap = now - last_virtual_joystick_tap_stamp < std::chrono::milliseconds(500);
-				last_virtual_joystick_tap_stamp = now;
-			}
 			touchMoveActive = true;
 			// Ignore tiny offsets, so resting a thumb on the stick won't turn the ship.
 			if(touchMoveVector.Length() > JOYSTICK_DEAD_ZONE)
 				HandleJoystickMovement(touchMoveVector * 32767);
-
-			// Double tap and hold the joystick to use the afterburner.
-			if(isDoubleTap)
-				activeCommands |= Command::AFTERBURNER;
 
 			break;
 		}
@@ -2636,7 +2677,6 @@ void Engine::HandleTouchEvents()
 		{
 			// The finger may have been lifted while another panel was open.
 			joystickFinger = -1;
-			isDoubleTap = false;
 		}
 	}
 	else if(isTouch)
@@ -2645,8 +2685,6 @@ void Engine::HandleTouchEvents()
 			touchMoveActive = false;
 		else if(touchMoveActive)
 		{
-			if(isDoubleTap)
-				activeCommands |= Command::AFTERBURNER;
 			// Turn toward the finger. The ship sits at the screen center, so the
 			// finger's screen-center-relative position IS the direction to face.
 			// (Do NOT use clickPoint: at this point it has been converted to world
@@ -2710,6 +2748,28 @@ bool Engine::JoystickUp(int fid, bool &isTap)
 	joystickFinger = -1;
 	isTap = joystickTravel < 12. && chrono::steady_clock::now() - joystickStart < chrono::milliseconds(250);
 	return true;
+}
+
+
+
+void Engine::TapFlagship()
+{
+	const auto now = chrono::steady_clock::now();
+	flagshipTaps = now - flagshipTapTime < chrono::milliseconds(500) ? flagshipTaps + 1 : 1;
+	flagshipTapTime = now;
+	if(flagshipTaps == 3)
+	{
+		flagshipTaps = 0;
+		ai.ClearFormationSpots(false);
+	}
+}
+
+
+
+void Engine::CancelTap()
+{
+	hasFormationTap = false;
+	doClickNextStep = false;
 }
 
 

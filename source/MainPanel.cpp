@@ -528,6 +528,7 @@ bool MainPanel::FingerDown(int x, int y, int fid)
 		if(zoomGesture.FingerDown(Point(x, y), fid))
 		{
 			shipFinger = -1;
+			engine.CancelTap();
 			return true;
 		}
 		// Check for a finger on the flagship. Don't tell the engine about it yet,
@@ -597,10 +598,10 @@ bool MainPanel::FingerUp(int x, int y, int fid)
 	bool wasZoom = zoomGesture.FingerUp(Point(x, y), fid);
 	if(fid == shipFinger)
 	{
-		// This was a tap, not a hold. Handle it like any other tap.
+		// This was a tap, not a hold.
 		shipFinger = -1;
-		engine.FingerDown(Point(x, y), fid);
-		return engine.FingerUp(Point(x, y), fid);
+		engine.TapFlagship();
+		return true;
 	}
 	if(wasZoom)
 		return true;

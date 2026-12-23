@@ -549,6 +549,9 @@ public:
 	const std::set<const Flotsam *> &GetTractorFlotsam() const;
 	// Pattern to use when flying in a formation.
 	const FormationPattern *GetFormationPattern() const;
+	// The place the player assigned to this escort, relative to a flagship that is
+	// facing up. This is empty if the escort has not been assigned a place.
+	const std::optional<Point> &GetFormationSpot() const;
 
 	// Get a list of ships targeting this one.
 	const std::vector<std::weak_ptr<Ship>> &GetShipsTargetingThis() const;
@@ -570,6 +573,9 @@ public:
 	void SetTargetFlotsam(const std::shared_ptr<Flotsam> &flotsam);
 	// Pattern to use when flying in a formation (nullptr to clear formation).
 	void SetFormationPattern(const FormationPattern *formation);
+	void SetFormationSpot(const std::optional<Point> &spot);
+	// Gradually slow down to the given speed if moving faster. Zero means no limit.
+	void SetSpeedLimit(double limit);
 
 	bool CanPickUp(const Flotsam &flotsam) const;
 
@@ -856,6 +862,8 @@ private:
 	std::weak_ptr<Flotsam> targetFlotsam;
 	std::set<const Flotsam *> tractorFlotsam;
 	const FormationPattern *formationPattern = nullptr;
+	std::optional<Point> formationSpot;
+	double speedLimit = 0.;
 
 	// Links between escorts and parents.
 	std::vector<std::weak_ptr<Ship>> escorts;

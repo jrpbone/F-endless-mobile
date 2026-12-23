@@ -113,6 +113,10 @@ public:
 	// Let go of the joystick. If it was only tapped, isTap is set to true.
 	bool JoystickUp(int fid, bool &isTap);
 	int JoystickFinger() const;
+	// The flagship was tapped. Three taps in a row will end the formation.
+	void TapFlagship();
+	// The last tap was part of some other gesture, so don't act on it.
+	void CancelTap();
 	// Get the flagship's position on the screen, and how close to it a touch must
 	// be to count as touching it. The radius is zero if it can't be touched.
 	Point FlagshipScreenPosition() const;
@@ -356,19 +360,30 @@ private:
 	bool isRadarClick = false;
 	bool isTouch = false;
 	int isFingerDown = -1;
-	bool isDoubleTap = false;
 	Point clickPoint;
 	Rectangle uiClickBox;
 	Rectangle clickBox;
 	int groupSelect = -1;
-	std::chrono::steady_clock::time_point last_tap_stamp;
-	std::chrono::steady_clock::time_point last_virtual_joystick_tap_stamp;
 	bool touchMoveActive = false;
 	Point touchMoveVector;
 	int joystickFinger = -1;
 	Point joystickOrigin;
 	double joystickTravel = 0.;
 	std::chrono::steady_clock::time_point joystickStart;
+
+	// While escorts are selected, a tap may be the first half of a double tap that
+	// gives them a place in formation. Otherwise, it removes them from formation.
+	bool hasFormationTap = false;
+	bool formationTapIsEmpty = false;
+	Point formationTapPoint;
+	std::chrono::steady_clock::time_point formationTapTime;
+	// Where the assigned places are, if they should be shown.
+	std::vector<Point> formationMarkers;
+	// Count how many times in a row the flagship was tapped.
+	int flagshipTaps = 0;
+	std::chrono::steady_clock::time_point flagshipTapTime;
+	// Whether a ship was targeted since the flagship began to land.
+	bool showTargetWhileLanding = false;
 
 	// Set of asteroids scanned in the current system.
 	std::set<std::string> asteroidsScanned;

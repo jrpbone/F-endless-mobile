@@ -20,14 +20,15 @@ Endless Sky is a 2D space trading and combat game. Start with a small ship, then
 - **Next enemy and next friendly.** Each starts with the nearest ship, then cycles through the rest.
 - **Ship wheel.** Hold your ship to talk, board, stop and more. Every action keeps its own place.
 - **Easier wheels.** A short drag is enough to choose, and the fleet and menu wheels can also be tapped open.
-- **Planet display.** The target circle shows the planet you are landing on.
+- **Planet display.** The target circle shows the planet you are landing on, until you target a ship.
+- **Your own formation.** Give each escort a place around your ship. Assigned escorts hold it, even in combat, and the whole formation moves at a speed the slowest ship can keep.
 
 ## Controls
 
 | Action | How |
 | --- | --- |
 | Steer and accelerate | Touch the lower left area and drag |
-| Afterburner | Hold its button, or double tap and hold the joystick |
+| Afterburner | Hold its button, below the target circle |
 | Attack, missiles, star map, jump, land | Buttons on the right |
 | Target the next enemy or friendly ship | Their buttons on the right |
 | Target a ship or planet | Tap it |
@@ -37,6 +38,17 @@ Endless Sky is a 2D space trading and combat game. Start with a small ship, then
 | Menu wheel | Tap the double arrow in the corner |
 | Cancel a wheel | Lift your finger where you started, or tap an empty spot |
 | Zoom | Pinch |
+
+### Formation
+
+| Action | How |
+| --- | --- |
+| Select an escort | Tap it, or tap its icon in the lower left corner |
+| Give it a place | Double tap where it should be |
+| Remove it from the formation | Select it, then tap empty space once |
+| End the formation | Tap your own ship three times |
+
+Your ship is the center, and the formation turns with it. Escorts without a place behave as usual. The formation breaks up for jumps and landings, then forms again. The afterburner lets you leave the formation's speed limit, so you can escape.
 
 ![Action wheel with a ship targeted](docs/screenshots/action-wheel.jpg)
 

@@ -3451,18 +3451,6 @@ interface "main buttons" bottom right
 		center -33 -249
 		radius 30
 
-	visible if "can afterburner"
-	active
-	sprite "ui/round_button_bg"
-		center -101 -341
-		dimensions 54 54
-	sprite "ui/icon_afterburner"
-		center -101 -341
-		dimensions 40 40
-	button "Fire afterburner"
-		center -101 -341
-		radius 27
-
 	visible if "can scan"
 	active
 	sprite "ui/round_button_bg"
@@ -3547,6 +3535,21 @@ interface "main buttons" bottom right
 		center 75 315
 		radius 80
 
+	# The afterburner is next to the target display.
+	visible if "can afterburner"
+	active
+	sprite "ui/round_button_bg"
+		center 104 478
+		dimensions 72 72
+	sprite "ui/icon_afterburner"
+		center 104 478
+		dimensions 53 53
+	button "Fire afterburner"
+		center 104 478
+		radius 36
+
+	visible
+	active
 	# Overlayed on the navigational panel, which displays something like
 	# "Can land on: Earth"
 	button "Land on planet / station"
@@ -3561,6 +3564,10 @@ interface "main buttons" bottom right
 	box "onscreen joystick"
 		center 128 -128
 		dimensions 192 192
+	# The list of escorts, which starts below the afterburner button.
+	box "escorts"
+		from 0 525 top left
+		to 160 0 bottom left
 	# Where a touch will bring up the joystick. This leaves out a strip along the
 	# bottom of the screen, where the system watches for its own gestures.
 	box "onscreen joystick area"
@@ -3687,18 +3694,6 @@ interface "main buttons short" bottom right
 		center -400 35
 		radius 30
 
-	visible if "can afterburner"
-	active
-	sprite "ui/round_button_bg"
-		center -319 98
-		dimensions 54 54
-	sprite "ui/icon_afterburner"
-		center -319 98
-		dimensions 40 40
-	button "Fire afterburner"
-		center -319 98
-		radius 27
-
 	visible if "can scan"
 	active
 	sprite "ui/round_button_bg"
@@ -3777,6 +3772,21 @@ interface "main buttons short" bottom right
 		center 75 315
 		radius 80
 
+	# The afterburner is next to the target display.
+	visible if "can afterburner"
+	active
+	sprite "ui/round_button_bg"
+		center 192 315
+		dimensions 60 60
+	sprite "ui/icon_afterburner"
+		center 192 315
+		dimensions 44 44
+	button "Fire afterburner"
+		center 192 315
+		radius 30
+
+	visible
+	active
 	# Overlayed on the navigational panel, which displays something like
 	# "Can land on: Earth"
 	button "Land on planet / station"

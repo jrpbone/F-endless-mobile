@@ -538,6 +538,98 @@ void AI::IssueMoveTarget(const Point &target, const System *moveToSystem)
 
 
 
+void AI::AssignFormationSpots(const Point &target)
+{
+	const Ship *flagship = player.Flagship();
+	if(!flagship)
+		return;
+
+	vector<shared_ptr<Ship>> selected;
+	for(const weak_ptr<Ship> &ptr : player.SelectedEscorts())
+	{
+		shared_ptr<Ship> ship = ptr.lock();
+		if(ship && ship->IsYours() && ship.get() != flagship && !ship->IsParked() && !ship->IsDestroyed()
+				&& ship->GetSystem() == flagship->GetSystem())
+			selected.push_back(ship);
+	}
+	if(selected.empty())
+		return;
+
+	if(!hasFormation)
+		formationFacing = oldFormationFacing = flagship->Facing();
+
+	// If several ships are selected, line them up side by side at the given point.
+	double width = 0.;
+	for(const shared_ptr<Ship> &ship : selected)
+		width = max(width, 2.5 * ship->Radius());
+	const Point center = (-formationFacing).Rotate(target - flagship->Position());
+	double x = -.5 * width * (selected.size() - 1);
+	for(const shared_ptr<Ship> &ship : selected)
+	{
+		Point spot = center + Point(x, 0.);
+		x += width;
+		// Don't let a ship sit on top of the flagship.
+		const double minimum = 1.2 * (flagship->Radius() + ship->Radius());
+		if(spot.Length() < minimum)
+			spot = (spot ? spot.Unit() : Point(1., 0.)) * minimum;
+		ship->SetFormationSpot(spot);
+		ship->SetTargetFlotsam(nullptr);
+		// Holding formation replaces whatever this ship was told to do before.
+		orders.erase(ship.get());
+	}
+
+	UI::PlaySound(UI::UISound::TARGET);
+	const string who = selected.size() > 1 ? "The selected escorts" :
+		selected.front()->GivenName().empty() ? "The selected escort" : selected.front()->GivenName();
+	Messages::Add({who + " will hold this place in formation.", GameData::MessageCategories().Get("normal")});
+}
+
+
+
+void AI::ClearFormationSpots(bool selectedOnly)
+{
+	int count = 0;
+	const auto clear = [&count](Ship &ship)
+	{
+		count += ship.GetFormationSpot().has_value();
+		ship.SetFormationSpot({});
+	};
+	if(selectedOnly)
+	{
+		for(const weak_ptr<Ship> &ptr : player.SelectedEscorts())
+			if(shared_ptr<Ship> ship = ptr.lock())
+				clear(*ship);
+	}
+	else
+		for(const shared_ptr<Ship> &ship : player.Ships())
+			clear(*ship);
+
+	if(count)
+	{
+		UI::PlaySound(UI::UISound::TARGET);
+		Messages::Add({selectedOnly ? count > 1 ? "The selected escorts have left the formation."
+			: "The selected escort has left the formation." : "All of your escorts have left the formation.",
+			GameData::MessageCategories().Get("normal")});
+	}
+	else if(!selectedOnly)
+		Messages::Add({"None of your escorts are in formation.", GameData::MessageCategories().Get("normal")});
+}
+
+
+
+vector<Point> AI::FormationSpots() const
+{
+	vector<Point> spots;
+	const Ship *flagship = player.Flagship();
+	if(flagship)
+		for(const shared_ptr<Ship> &ship : player.Ships())
+			if(IsHoldingFormation(*ship))
+				spots.push_back(flagship->Position() + formationFacing.Rotate(*ship->GetFormationSpot()));
+	return spots;
+}
+
+
+
 // Commands issued via the keyboard (mostly, to the flagship).
 void AI::UpdateKeys(PlayerInfo &player, const Command &activeCommands)
 {
@@ -756,6 +848,8 @@ void AI::Step(Command &activeCommands)
 		for(auto &positionerIt : bodyIt.second)
 			positionerIt.second.Step();
 
+	StepFormationSpots();
+
 	const Ship *flagship = player.Flagship();
 	// Step increments from 0 to 62. Using a bitwise and instead of a modulus for the better performance it provides,
 	// even if it's minor. This means that things occur slightly off of exactly once per second, but the difference in
@@ -787,6 +881,9 @@ void AI::Step(Command &activeCommands)
 				MovePlayer(*it, activeCommands);
 			continue;
 		}
+
+		if(it->IsYours())
+			it->SetSpeedLimit(0.);
 
 		const Government *gov = it->GetGovernment();
 		const Personality &personality = it->GetPersonality();
@@ -861,7 +958,8 @@ void AI::Step(Command &activeCommands)
 		shared_ptr<Ship> target = it->GetTargetShip();
 		shared_ptr<Minable> targetAsteroid = it->GetTargetAsteroid();
 		shared_ptr<Flotsam> targetFlotsam = it->GetTargetFlotsam();
-		if(isPresent && it->IsYours() && targetFlotsam && FollowOrders(*it, command))
+		const bool isHoldingFormation = IsHoldingFormation(*it);
+		if(isPresent && it->IsYours() && !isHoldingFormation && targetFlotsam && FollowOrders(*it, command))
 			continue;
 		// Determine if this ship was trying to scan its previous target. If so, keep
 		// track of this ship's scan time and count.
@@ -1218,6 +1316,9 @@ void AI::Step(Command &activeCommands)
 				it->SetVelocity({0., 0.});
 			}
 		}
+		// A place in the player's formation comes before any other orders, even in combat.
+		else if(isHoldingFormation)
+			HoldFormation(*it, command);
 		else if(FollowOrders(*it, command))
 		{
 			// If this is an escort and it followed orders, its only final task
@@ -1285,7 +1386,8 @@ void AI::Step(Command &activeCommands)
 		// About once per second they check which ships they are close to and might need to scatter away from,
 		// as ships that were close to each other recently are likely to still be close to each other now.
 		scatterTurn = (scatterTurn + 1) & 63;
-		DoScatter(*it, command, scatterTurn == step);
+		if(!isHoldingFormation)
+			DoScatter(*it, command, scatterTurn == step);
 
 		it->SetCommands(command);
 		it->SetCommands(firingCommands);
@@ -1983,6 +2085,130 @@ void AI::MoveInFormation(Ship &ship, Command &command)
 		Point snapAcceleration = velocityDelta.Length() < VELOCITY_ZERO ? velocityDelta : velocityDelta.Unit() * .001;
 		if((ship.Velocity() + snapAcceleration).Length() <= ship.MaxVelocity())
 			ship.SetVelocity(ship.Velocity() + snapAcceleration);
+	}
+}
+
+
+
+// Check if the given ship should be in the place that the player assigned to it.
+bool AI::IsHoldingFormation(const Ship &ship) const
+{
+	if(!ship.IsYours() || !ship.GetFormationSpot())
+		return false;
+
+	// The formation breaks up while the flagship is jumping or landing, so that
+	// every escort can follow it as usual.
+	const Ship *flagship = player.Flagship();
+	if(!flagship || &ship == flagship || flagship->IsDestroyed() || flagship->IsDisabled() || flagship->IsLanding()
+			|| flagship->Zoom() < 1. || flagship->IsHyperspacing() || flagship->IsEnteringHyperspace()
+			|| flagship->Commands().Has(Command::JUMP) || autoPilot.Has(Command::JUMP | Command::FLEET_JUMP))
+		return false;
+
+	// Ships that are unable to keep up don't hold back the rest of the formation.
+	if(ship.IsParked() || ship.IsDestroyed() || ship.IsDisabled() || ship.IsOverheated() || ship.NeedsEnergy()
+			|| ship.GetSystem() != flagship->GetSystem() || ship.IsHyperspacing() || ship.IsLanding()
+			|| ship.Zoom() < 1. || ship.MaxVelocity() <= 0.)
+		return false;
+	if(ship.CanBeCarried() && !ship.HasDeployOrder())
+		return false;
+	// Let a ship refuel if it would otherwise be left behind by the next jump.
+	if(ship.NeedsFuel() && ship.GetSystem()->HasFuelFor(ship) && !ship.GetTargetShip())
+		return false;
+
+	return true;
+}
+
+
+
+// Work out how fast the formation can move and turn.
+void AI::StepFormationSpots()
+{
+	const Ship *flagship = player.Flagship();
+	double slowest = numeric_limits<double>::infinity();
+	double radius = 0.;
+	double worst = 0.;
+	if(flagship)
+		for(const shared_ptr<Ship> &ship : player.Ships())
+			if(IsHoldingFormation(*ship))
+			{
+				worst = max(worst, ship->Position().Distance(flagship->Position()
+					+ formationFacing.Rotate(*ship->GetFormationSpot())));
+				slowest = min(slowest, ship->MaxVelocity());
+				radius = max(radius, ship->GetFormationSpot()->Length());
+			}
+
+	const bool hadFormation = hasFormation;
+	hasFormation = (radius > 0.);
+	oldFormationFacing = formationFacing;
+	if(!hasFormation)
+	{
+		formationSpeed = 0.;
+		if(flagship)
+			formationFacing = oldFormationFacing = flagship->Facing();
+		return;
+	}
+	if(!hadFormation)
+		formationFacing = oldFormationFacing = flagship->Facing();
+
+	// Stay a little below the top speed of the slowest ship. If a ship is out of
+	// place, slow down some more so that it is able to catch up.
+	formationSpeed = slowest * (.9 - .2 * max(0., min(1., (worst - 80.) / 200.)));
+	// Swing the formation around at a rate that the outermost ship can follow while
+	// also moving forward.
+	const double spare = max(.2 * slowest, min(.5 * slowest, slowest - flagship->Velocity().Length()));
+	const double maxTurn = min(3., spare / radius * TO_DEG);
+	const double turn = (flagship->Facing() - formationFacing).Degrees();
+	formationFacing += Angle(max(-maxTurn, min(maxTurn, turn)));
+}
+
+
+
+// Stay in the place that the player assigned, matching the flagship's movement.
+void AI::HoldFormation(Ship &ship, Command &command)
+{
+	const Ship &flagship = *player.Flagship();
+	const Point offset = formationFacing.Rotate(*ship.GetFormationSpot());
+	const Point position = flagship.Position() + offset;
+	// This place moves with the flagship, and also swings around it.
+	const Point velocity = flagship.Velocity() + offset - oldFormationFacing.Rotate(*ship.GetFormationSpot());
+
+	const Point dp = position - ship.Position();
+	const double distance = dp.Length();
+	const double acceleration = ship.Acceleration();
+	const double maxVelocity = ship.MaxVelocity();
+
+	// Close in on this place as fast as possible, while still being able to slow
+	// down and match its movement on arrival.
+	Point wanted = velocity;
+	if(distance)
+		wanted += dp.Unit() * min(.02 * distance, sqrt(.5 * acceleration * distance));
+	if(wanted.Length() > maxVelocity)
+		wanted = wanted.Unit() * maxVelocity;
+	Point correction = wanted - ship.Velocity();
+
+	const bool isInPlace = (distance < ship.Radius() + 20. && correction.Length() < .5);
+	const shared_ptr<const Ship> target = ship.GetTargetShip();
+	if(!isInPlace)
+	{
+		command.SetTurn(TurnToward(ship, correction));
+		if(ship.Facing().Unit().Dot(correction.Unit()) > .8 && correction.Length() > acceleration)
+			command |= Command::FORWARD;
+	}
+	// Once in place, aim at a target if there is one, or else face the same way as
+	// the flagship. Never chase the target.
+	else if(target && target->IsTargetable() && target->GetSystem() == ship.GetSystem()
+			&& target->GetGovernment()->IsEnemy(ship.GetGovernment()))
+		command.SetTurn(TurnToward(ship, TargetAim(ship, firingCommands)));
+	else
+		command.SetTurn(TurnToward(ship, flagship.Facing().Unit()));
+
+	// When close, make the smaller corrections without having to turn first.
+	if(distance < 400.)
+	{
+		const double limit = (command.Has(Command::FORWARD) ? .3 : .7) * acceleration;
+		if(correction.Length() > limit)
+			correction = correction.Unit() * limit;
+		ship.SetVelocity(ship.Velocity() + correction);
 	}
 }
 
@@ -5269,6 +5495,10 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 	if(player.IsCloaking())
 		command |= Command::CLOAK;
 
+	// Hold back for the slowest ship in formation, unless the player is using the
+	// afterburner to get away.
+	ship.SetSpeedLimit(command.Has(Command::AFTERBURNER) ? 0. : formationSpeed);
+
 	ship.SetCommands(command);
 	ship.SetCommands(firingCommands);
 }
@@ -5491,6 +5721,19 @@ void AI::IssueOrder(const OrderSingle &newOrder, const string &description)
 		}
 		who = (ships.empty() ? destroyedCount : ships.size()) > 1
 			? "The selected escorts are " : "The selected escort is ";
+	}
+	// Ships that were assigned a place in formation only leave it when they are
+	// removed from the formation, so they ignore orders that would move them.
+	if(newOrder.type != Orders::Types::ATTACK && newOrder.type != Orders::Types::FINISH_OFF
+			&& newOrder.type != Orders::Types::HOLD_FIRE && newOrder.type != Orders::Types::SCAN)
+	{
+		const size_t count = ships.size();
+		erase_if(ships, [](const Ship *ship) { return ship->GetFormationSpot().has_value(); });
+		if(count && ships.empty())
+		{
+			Messages::Add({"Your escorts are holding formation.", GameData::MessageCategories().Get("normal")});
+			return;
+		}
 	}
 	if(ships.empty())
 	{

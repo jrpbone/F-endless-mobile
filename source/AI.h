@@ -15,6 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include "Angle.h"
 #include "Command.h"
 #include "FireCommand.h"
 #include "FormationPositioner.h"
@@ -67,6 +68,12 @@ public:
 	void IssueShipTarget(const std::shared_ptr<Ship> &target);
 	void IssueAsteroidTarget(const std::shared_ptr<Minable> &targetAsteroid);
 	void IssueMoveTarget(const Point &target, const System *moveToSystem);
+	// Give the selected escorts a place in the formation around the flagship.
+	void AssignFormationSpots(const Point &target);
+	// Return the selected escorts, or all escorts, to their usual behavior.
+	void ClearFormationSpots(bool selectedOnly);
+	// Get where each assigned place currently is, in world coordinates.
+	std::vector<Point> FormationSpots() const;
 
 	// Commands issued via the keyboard (mostly, to the flagship).
 	void UpdateKeys(PlayerInfo &player, const Command &activeCommands);
@@ -146,6 +153,10 @@ private:
 
 	bool FollowOrders(Ship &ship, Command &command);
 	void MoveInFormation(Ship &ship, Command &command);
+	// Formations with places assigned by the player.
+	bool IsHoldingFormation(const Ship &ship) const;
+	void StepFormationSpots();
+	void HoldFormation(Ship &ship, Command &command);
 	void MoveIndependent(Ship &ship, Command &command);
 	void MoveWithParent(Ship &ship, Command &command, const Ship &parent);
 	void MoveEscort(Ship &ship, Command &command);
@@ -258,6 +269,14 @@ private:
 	// Ships already visited while cycling through hostile or friendly targets.
 	std::vector<std::weak_ptr<Ship>> cycledTargets;
 	std::chrono::steady_clock::time_point lastTargetTap;
+
+	// Which way the player's formation is facing. It follows the flagship's facing,
+	// but no faster than the ships in it are able to swing around.
+	Angle formationFacing;
+	Angle oldFormationFacing;
+	bool hasFormation = false;
+	// The speed that every ship in the formation is able to keep up with.
+	double formationSpeed = 0.;
 	// Position of the cursor, for when the player is using mouse turning or manual turret aiming.
 	Point mousePosition;
 	// General firing command for ships. This is a data member to avoid
