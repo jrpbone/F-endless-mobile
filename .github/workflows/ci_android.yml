@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  # Allow starting a build by hand from the Actions tab.
+  workflow_dispatch:
   push:
     # Run for pushes to master or a version branch, e.g. a PR was merged ...
     branches:
