@@ -45,7 +45,8 @@ Endless Sky is a 2D space trading and combat game. Start with a small ship, then
 | --- | --- |
 | Select an escort | Tap it, or tap its icon in the lower left corner |
 | Give it a place | Double tap where it should be |
-| Remove it from the formation | Select it, then tap empty space once |
+| Deselect it | Tap empty space once |
+| Remove it from the formation | Double tap it, or its icon |
 | End the formation | Tap your own ship three times |
 
 Your ship is the center, and the formation turns with it. Escorts without a place behave as usual. The formation breaks up for jumps and landings, then forms again. The afterburner lets you leave the formation's speed limit, so you can escape.

@@ -71,7 +71,8 @@ public:
 	// Give the selected escorts a place in the formation around the flagship.
 	void AssignFormationSpots(const Point &target);
 	// Return the selected escorts, or all escorts, to their usual behavior.
-	void ClearFormationSpots(bool selectedOnly);
+	// Returns true if any escort was in the formation.
+	bool ClearFormationSpots(bool selectedOnly);
 	// Get where each assigned place currently is, in world coordinates.
 	std::vector<Point> FormationSpots() const;
 

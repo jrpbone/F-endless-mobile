@@ -586,7 +586,7 @@ void AI::AssignFormationSpots(const Point &target)
 
 
 
-void AI::ClearFormationSpots(bool selectedOnly)
+bool AI::ClearFormationSpots(bool selectedOnly)
 {
 	int count = 0;
 	const auto clear = [&count](Ship &ship)
@@ -613,6 +613,7 @@ void AI::ClearFormationSpots(bool selectedOnly)
 	}
 	else if(!selectedOnly)
 		Messages::Add({"None of your escorts are in formation.", GameData::MessageCategories().Get("normal")});
+	return count;
 }
 
 

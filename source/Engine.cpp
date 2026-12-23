@@ -1069,7 +1069,13 @@ void Engine::Step(bool isActive)
 			const vector<weak_ptr<Ship>> &stack = escorts.Click(clickPoint);
 			if(!stack.empty())
 			{
+				const bool isDoubleTap = isTouch && IsEscortDoubleTap(stack.front().lock());
 				player.SelectShips(stack, hasShift);
+				if(isDoubleTap && ai.ClearFormationSpots(true))
+				{
+					player.SelectEscort(nullptr, false);
+					flagship->SetTargetShip(nullptr);
+				}
 				showTargetWhileLanding = true;
 				doClick = false;
 			}
@@ -2436,15 +2442,14 @@ void Engine::HandleMouseClicks()
 		player.SetEscortDestination();
 	}
 
-	// If a tap was not followed by a second one, it was a request to remove the
-	// selected escorts from the formation.
+	// If a tap on empty space was not followed by a second one, it was a request to
+	// deselect the escorts.
 	constexpr auto DOUBLE_TAP_TIME = chrono::milliseconds(400);
 	if(hasFormationTap && chrono::steady_clock::now() - formationTapTime > DOUBLE_TAP_TIME)
 	{
 		hasFormationTap = false;
 		if(formationTapIsEmpty)
 		{
-			ai.ClearFormationSpots(true);
 			player.SelectEscort(nullptr, false);
 			if(flagship->GetTargetShip() && flagship->GetTargetShip()->IsYours())
 				flagship->SetTargetShip(nullptr);
@@ -2467,7 +2472,7 @@ void Engine::HandleMouseClicks()
 	{
 		hasFormationTap = false;
 		ai.AssignFormationSpots(clickPoint);
-		// Deselect them, so that the next tap doesn't remove them again.
+		// They have their place now, so they no longer need to be selected.
 		player.SelectEscort(nullptr, false);
 		if(flagship->GetTargetShip() && flagship->GetTargetShip()->IsYours())
 			flagship->SetTargetShip(nullptr);
@@ -2540,6 +2545,16 @@ void Engine::HandleMouseClicks()
 
 	MouseButton secondaryMouseButton = isMouseTurningEnabled ? MouseButton::MIDDLE : MouseButton::RIGHT;
 	bool clickedAsteroid = false;
+	// Double tapping one of your escorts removes it from formation.
+	if(isTouch && mouseButton == MouseButton::LEFT && clickTarget && clickTarget->IsYours()
+			&& IsEscortDoubleTap(clickTarget) && clickTarget->GetFormationSpot())
+	{
+		player.SelectEscort(clickTarget.get(), false);
+		ai.ClearFormationSpots(true);
+		player.SelectEscort(nullptr, false);
+		flagship->SetTargetShip(nullptr);
+		return;
+	}
 	if(clickTarget)
 	{
 		if(mouseButton == secondaryMouseButton)
@@ -2749,6 +2764,22 @@ bool Engine::JoystickUp(int fid, bool &isTap)
 	joystickFinger = -1;
 	isTap = joystickTravel < 12. && chrono::steady_clock::now() - joystickStart < chrono::milliseconds(250);
 	return true;
+}
+
+
+
+// Record a tap on an escort, and check if it is the second one in a row.
+bool Engine::IsEscortDoubleTap(const shared_ptr<Ship> &escort)
+{
+	const auto now = chrono::steady_clock::now();
+	const bool isDoubleTap = escort && escort == escortTap.lock()
+		&& now - escortTapTime < chrono::milliseconds(400);
+	if(isDoubleTap)
+		escortTap.reset();
+	else
+		escortTap = escort;
+	escortTapTime = now;
+	return isDoubleTap;
 }
 
 

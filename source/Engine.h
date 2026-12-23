@@ -372,11 +372,15 @@ private:
 	std::chrono::steady_clock::time_point joystickStart;
 
 	// While escorts are selected, a tap may be the first half of a double tap that
-	// gives them a place in formation. Otherwise, it removes them from formation.
+	// gives them a place in formation. Otherwise, it deselects them.
 	bool hasFormationTap = false;
 	bool formationTapIsEmpty = false;
 	Point formationTapPoint;
 	std::chrono::steady_clock::time_point formationTapTime;
+	// Double tapping an escort, or its icon, removes it from formation.
+	std::weak_ptr<Ship> escortTap;
+	std::chrono::steady_clock::time_point escortTapTime;
+	bool IsEscortDoubleTap(const std::shared_ptr<Ship> &escort);
 	// Where the assigned places are, if they should be shown.
 	std::vector<Point> formationMarkers;
 	// Count how many times in a row the flagship was tapped.
