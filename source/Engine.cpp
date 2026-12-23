@@ -1070,6 +1070,7 @@ void Engine::Step(bool isActive)
 			if(!stack.empty())
 			{
 				player.SelectShips(stack, hasShift);
+				showTargetWhileLanding = true;
 				doClick = false;
 			}
 		}
