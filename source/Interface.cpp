@@ -76,12 +76,15 @@ void Interface::Load(const DataNode &node)
 	if(node.Size() < 2)
 		return;
 
+	name = node.Token(1);
+
 	// First, figure out the anchor point of this interface.
 	Point anchor = ParseAlignment(node, 2);
 
 	// Now, parse the elements in it.
 	string visibleIf;
 	string activeIf;
+	string button;
 	for(const DataNode &child : node)
 	{
 		const string &key = child.Token(0);
@@ -101,6 +104,9 @@ void Interface::Load(const DataNode &node)
 			for(const auto &grand : child)
 				list.emplace_back(grand.Value(0));
 		}
+		else if(key == "customizable")
+			// The following elements are part of a button that the player can move.
+			button = hasValue ? child.Token(1) : "";
 		else if(key == "visible" || key == "active")
 		{
 			// This node alters the visibility or activation of future nodes.
@@ -158,6 +164,7 @@ void Interface::Load(const DataNode &node)
 
 			// If we get here, a new element was just added.
 			elements.back()->SetConditions(visibleIf, activeIf);
+			elements.back()->SetButton(button);
 		}
 	}
 }
@@ -168,7 +175,8 @@ void Interface::Load(const DataNode &node)
 void Interface::Draw(const Information &info, Panel *panel) const
 {
 	for(const unique_ptr<Element> &element : elements)
-		element->Draw(info, panel);
+		element->Draw(info, panel, element->GetButton().empty() ? nullptr
+			: ButtonLayout::Find(name, element->GetButton()));
 }
 
 
@@ -200,6 +208,38 @@ Rectangle Interface::GetBox(const string &name) const
 		return Rectangle();
 
 	return it->second.Bounds();
+}
+
+
+
+// Get every button that can be customized.
+vector<Interface::Button> Interface::Buttons() const
+{
+	vector<Button> buttons;
+	for(const unique_ptr<Element> &element : elements)
+	{
+		// The first element of each button is its background, which is as large as
+		// the button itself.
+		const string &name = element->GetButton();
+		if(name.empty() || any_of(buttons.begin(), buttons.end(),
+				[&name](const Button &button) { return button.name == name; }))
+			continue;
+		const Rectangle bounds = element->Bounds();
+		buttons.push_back({name, bounds.Center(), .5 * bounds.Width()});
+	}
+	return buttons;
+}
+
+
+
+Point Interface::ButtonOffset(const string &name) const
+{
+	const ButtonLayout::Placement *placement = ButtonLayout::Find(this->name, name);
+	if(placement)
+		for(const Button &button : Buttons())
+			if(button.name == name)
+				return placement->position * Screen::Dimensions() - button.center;
+	return Point();
 }
 
 
@@ -355,13 +395,19 @@ void Interface::Element::Load(const DataNode &node, const Point &globalAnchor)
 
 // Draw this element, relative to the given anchor point. If this is a
 // button, it will add a clickable zone to the given panel.
-void Interface::Element::Draw(const Information &info, Panel *panel) const
+void Interface::Element::Draw(const Information &info, Panel *panel,
+	const ButtonLayout::Placement *placement) const
 {
 	if(!info.HasCondition(visibleIf))
 		return;
 
 	// Get the bounding box of this element, relative to the anchor point.
 	Rectangle box = (info.HasCustomRegion() ? Bounds(info) : Bounds());
+	// All the parts of a customizable button have the same center.
+	const double scale = placement ? placement->scale : 1.;
+	opacity = placement ? placement->opacity : 1.;
+	if(placement)
+		box = Rectangle(placement->position * Screen::Dimensions(), box.Dimensions() * scale);
 	// Check if this element is active.
 	int state = info.HasCondition(activeIf);
 	// Check if the mouse is hovering over this element.
@@ -372,7 +418,7 @@ void Interface::Element::Draw(const Information &info, Panel *panel) const
 		Place(box, panel, info);
 
 	// Figure out how the element should be aligned within its bounding box.
-	Point nativeDimensions = NativeDimensions(info, state);
+	Point nativeDimensions = NativeDimensions(info, state) * scale;
 	Point slack = .5 * (box.Dimensions() - nativeDimensions) - padding;
 	Rectangle rect(box.Center() + alignment * slack, nativeDimensions);
 
@@ -531,7 +577,7 @@ void Interface::ImageElement::Draw(const Rectangle &rect, const Information &inf
 	else
 	{
 		const Swizzle *swizzle = info.GetSwizzle(name);
-		SpriteShader::Draw(sprite, rect.Center(), rect.Width() / sprite->Width(), swizzle, frame, unit);
+		SpriteShader::Draw(sprite, rect.Center(), rect.Width() / sprite->Width(), swizzle, frame, unit, opacity);
 	}
 }
 
@@ -704,9 +750,9 @@ void Interface::TextElement::Place(const Rectangle &bounds, Panel *panel, const 
 	if(radius)
 	{
 		if(buttonKey)
-			panel->AddZone(bounds.Center(), radius, buttonKey);
+			panel->AddZone(bounds.Center(), .5 * bounds.Width(), buttonKey);
 		else if(!(command == Command::NONE))
-			panel->AddZone(bounds.Center(), radius, command);
+			panel->AddZone(bounds.Center(), .5 * bounds.Width(), command);
 	}
 	else
 	{
@@ -1100,8 +1146,32 @@ void Interface::RadialSelectionElement::Place(const Rectangle &bounds, Panel *pa
 	auto OnTrigger = [this, panel, bounds, info](const Panel::Event& e) {
 		RadialSelectionPanel* radial_selection = new RadialSelectionPanel;
 		radial_selection->SetPosition(bounds.Center());
-		radial_selection->SetStartAngle(start_angle);
-		radial_selection->SetStopAngle(stop_angle);
+		// If the button is near the edge of the screen, turn the options around it
+		// until all of them (or as many as possible) can be reached.
+		const int count = count_if(options.begin(), options.end(), [&info](const Option &option)
+			{ return option.visible_if.empty() || info.HasCondition(option.visible_if); });
+		const Point limit = .5 * Screen::Dimensions() - Point(40., 40.);
+		double turn = 0.;
+		int best = -1;
+		for(int i = 0; i <= 72 && best < count; ++i)
+		{
+			// Try turning by a little more each time, in both directions.
+			const double angle = (i % 2 ? 1 : -1) * ((i + 1) / 2) * PI / 36.;
+			int reachable = 0;
+			for(int j = 0; j < count; ++j)
+			{
+				const double a = angle + start_angle + (stop_angle - start_angle) * j / max(1, count - 1);
+				const Point p = bounds.Center() + selection_radius * Point(sin(a), -cos(a));
+				reachable += (abs(p.X()) <= limit.X() && abs(p.Y()) <= limit.Y());
+			}
+			if(reachable > best)
+			{
+				best = reachable;
+				turn = angle;
+			}
+		}
+		radial_selection->SetStartAngle(start_angle + turn);
+		radial_selection->SetStopAngle(stop_angle + turn);
 		radial_selection->SetRadius(selection_radius);
 		for (auto &o: options)
 		{
@@ -1133,7 +1203,7 @@ void Interface::RadialSelectionElement::Place(const Rectangle &bounds, Panel *pa
 		panel->GetUI().Push(radial_selection);
 	};
 	if(radius)
-		panel->AddZone(bounds.Center(), radius, OnTrigger);
+		panel->AddZone(bounds.Center(), .5 * bounds.Width(), OnTrigger);
 	else
 		panel->AddZone(bounds, OnTrigger);
 }

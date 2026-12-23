@@ -39,6 +39,16 @@ Endless Sky is a 2D space trading and combat game. Start with a small ship, then
 | Cancel a wheel | Lift your finger where you started, or tap an empty spot |
 | Zoom | Pinch |
 
+### Custom buttons
+
+On the main menu, tap **Edit Buttons**.
+
+- Drag a button to move it. Buttons can't overlap each other.
+- Tap a button, then use the sliders to change its size and opacity.
+- **Save** keeps your layout, **Cancel** undoes your changes, and **Reset all** brings back the default layout (tap **Save** to keep it).
+
+If you move a wheel button near an edge, its options turn to stay on the screen.
+
 ### Formation
 
 | Action | How |

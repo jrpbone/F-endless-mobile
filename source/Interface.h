@@ -15,6 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include "ButtonLayout.h"
 #include "text/Alignment.h"
 #include "Color.h"
 #include "Command.h"
@@ -41,6 +42,16 @@ class RadialSelectionPanel;
 // the contents of an Information object.
 class Interface {
 public:
+	// A button that the player can move and resize, with its default placement.
+	class Button {
+	public:
+		std::string name;
+		Point center;
+		double radius;
+	};
+
+
+public:
 	void Load(const DataNode &node);
 
 	// Draw this interface. If the given panel is not null, also register any
@@ -51,6 +62,11 @@ public:
 	bool HasPoint(const std::string &name) const;
 	Point GetPoint(const std::string &name) const;
 	Rectangle GetBox(const std::string &name) const;
+
+	// Get every button that can be customized.
+	std::vector<Button> Buttons() const;
+	// Get how far the player moved the given button from its default position.
+	Point ButtonOffset(const std::string &name) const;
 
 	// Get a named value.
 	double GetValue(const std::string &name) const;
@@ -92,11 +108,15 @@ private:
 
 		// Draw this element, relative to the given anchor point. If this is a
 		// button, it will add a clickable zone to the given panel.
-		void Draw(const Information &info, Panel *panel) const;
+		// The player may have customized the size and position of a button.
+		void Draw(const Information &info, Panel *panel, const ButtonLayout::Placement *placement = nullptr) const;
 
 		// Set the conditions that control when this element is visible and active.
 		// An empty string means it is always visible or active.
 		void SetConditions(const std::string &visible, const std::string &active);
+		// Set which customizable button this element is part of, if any.
+		void SetButton(const std::string &name) { button = name; }
+		const std::string &GetButton() const { return button; }
 
 		// Get the bounding rectangle, given the current screen dimensions.
 		Rectangle Bounds() const;
@@ -133,7 +153,9 @@ private:
 		Point padding;
 		std::string visibleIf;
 		std::string activeIf;
+		std::string button;
 		float radius = 0;
+		mutable float opacity = 1.f;
 	};
 
 	// This class handles "sprite", "image", and "outline" elements.
@@ -333,6 +355,7 @@ private:
 	};
 
 private:
+	std::string name;
 	std::vector<std::unique_ptr<Element>> elements;
 	std::map<std::string, Element> points;
 	std::map<std::string, double> values;

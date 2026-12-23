@@ -104,13 +104,15 @@ void SpriteShader::Init()
 
 
 void SpriteShader::Draw(const Sprite *sprite, const Point &position,
-	float zoom, const Swizzle *swizzle, float frame, const Point &unit)
+	float zoom, const Swizzle *swizzle, float frame, const Point &unit, float alpha)
 {
 	if(!sprite)
 		return;
 
 	Bind();
-	Add(Prepare(sprite, position, zoom, swizzle, frame, unit));
+	Item item = Prepare(sprite, position, zoom, swizzle, frame, unit);
+	item.alpha *= alpha;
+	Add(item);
 	Unbind();
 }
 

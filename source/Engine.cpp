@@ -17,6 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AlertLabel.h"
 #include "audio/Audio.h"
+#include "ButtonLayout.h"
 #include "CategoryList.h"
 #include "CategoryType.h"
 #include "Collision.h"
@@ -1398,8 +1399,16 @@ void Engine::Draw() const
 	{
 		// If we are using map buttons check if the map buttons ui wants to
 		// display the ammo display anyways.
-		const Interface *mapButtonUi = GameData::Interfaces().Get("main buttons");
-		auto ammo_box = mapButtonUi->GetBox("ammo");
+		const Interface *mapButtonUi = GameData::Interfaces().Get(ButtonLayout::InterfaceName());
+		Rectangle ammo_box = mapButtonUi->GetBox("ammo");
+		// The list of weapons stays with the button that fires them.
+		if(ammo_box.Dimensions())
+		{
+			const Point limit = .5 * (Screen::Dimensions() - ammo_box.Dimensions());
+			const Point center = ammo_box.Center() + mapButtonUi->ButtonOffset("Missile");
+			ammo_box = Rectangle(Point(clamp(center.X(), -limit.X(), limit.X()),
+				clamp(center.Y(), -limit.Y(), limit.Y())), ammo_box.Dimensions());
+		}
 		if (ammo_box.Dimensions())
 		{
 			double ammoIconWidth = hud->GetValue("ammo icon width");
@@ -1410,7 +1419,7 @@ void Engine::Draw() const
 
 	// Draw escort status.
 	Rectangle escortBox = hud->GetBox("escorts");
-	if(Preferences::Has("Show buttons on map") && Screen::Height() >= 860)
+	if(Preferences::Has("Show buttons on map") && ButtonLayout::InterfaceName() == "main buttons")
 		escortBox = GameData::Interfaces().Get("main buttons")->GetBox("escorts");
 	escorts.Draw(escortBox);
 

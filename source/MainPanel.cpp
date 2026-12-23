@@ -19,6 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Screen.h"
 #include "TouchScreen.h"
 #include "BoardingPanel.h"
+#include "ButtonLayout.h"
 #include "Command.h"
 #include "CrashState.h"
 #include "RadialSelectionPanel.h"
@@ -222,8 +223,7 @@ void MainPanel::Draw()
 		Information info;
 		const Interface *mapInterface = GameData::Interfaces().Get("map");
 		// Short screens don't have room for a column of buttons below the ship status.
-		const Interface *mapButtonUi = GameData::Interfaces().Get(
-			Screen::Height() < 860 ? "main buttons short" : "main buttons");
+		const Interface *mapButtonUi = GameData::Interfaces().Get(ButtonLayout::InterfaceName());
 		if(player.MapZoom() >= static_cast<int>(mapInterface->GetValue("max zoom")))
 			info.SetCondition("max zoom");
 		if(player.MapZoom() <= static_cast<int>(mapInterface->GetValue("min zoom")))

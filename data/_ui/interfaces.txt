@@ -400,6 +400,11 @@ interface "main menu"
 	button p "_Preferences..."
 		center -420 155
 		dimensions 120 30
+	sprite "ui/wide button"
+		center -435 195
+	button b "Edit _Buttons"
+		center -435 195
+		dimensions 90 30
 
 
 
@@ -3340,6 +3345,7 @@ interface "map: sales key"
 
 
 interface "main buttons" bottom right
+	customizable "Star map"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3352,6 +3358,7 @@ interface "main buttons" bottom right
 		center -33 -438
 		radius 30
 
+	customizable "Jump"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3364,6 +3371,7 @@ interface "main buttons" bottom right
 		center -33 -375
 		radius 30
 
+	customizable "Land"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3376,6 +3384,7 @@ interface "main buttons" bottom right
 		center -33 -312
 		radius 30
 
+	customizable "Attack"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3394,6 +3403,7 @@ interface "main buttons" bottom right
 		radius 59.5
 		command "Fleet: Fight my target"
 
+	customizable "Missile"
 	visible if "has secondary"
 	active if "secondary selected"
 	sprite "ui/round_button_bg"
@@ -3406,6 +3416,7 @@ interface "main buttons" bottom right
 		center -232 -101
 		radius 57
 
+	customizable "Menu"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3427,6 +3438,7 @@ interface "main buttons" bottom right
 		"Pause"
 		"Show main menu"
 
+	customizable "Next enemy"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3439,6 +3451,7 @@ interface "main buttons" bottom right
 		center -329.5 -104.5
 		radius 29.5
 
+	customizable "Next friendly"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3451,6 +3464,7 @@ interface "main buttons" bottom right
 		center -33 -249
 		radius 30
 
+	customizable "Scan"
 	visible if "can scan"
 	active
 	sprite "ui/round_button_bg"
@@ -3463,6 +3477,7 @@ interface "main buttons" bottom right
 		center -101 -399
 		radius 27
 
+	customizable "Cloak"
 	visible if "can cloak"
 	active
 	sprite "ui/round_button_bg"
@@ -3475,6 +3490,7 @@ interface "main buttons" bottom right
 		center -101 -457
 		radius 27
 
+	customizable "Fleet"
 	visible if "has fleet"
 	active
 	sprite "ui/round_button_bg"
@@ -3496,6 +3512,7 @@ interface "main buttons" bottom right
 		"Fleet: Gather around me"
 		"Fleet: Fight my target"
 
+	customizable "Fighters"
 	visible if "can deploy"
 	active
 	sprite "ui/round_button_bg"
@@ -3508,6 +3525,7 @@ interface "main buttons" bottom right
 		center -33 -161
 		radius 27
 
+	customizable "Fighters"
 	visible if "can recall"
 	active
 	sprite "ui/round_button_bg"
@@ -3520,12 +3538,14 @@ interface "main buttons" bottom right
 		center -33 -161
 		radius 27
 
+	customizable
 	visible
 	active
 	# The engine will draw the secondary weapons list here.
 	box "ammo"
 		from -359 -265 to -232 -170
 
+	customizable
 	# Overlayed on target display, but the hud doesn't have a panel, so to
 	# handle input, we put it here instead.
 	visible
@@ -3536,6 +3556,7 @@ interface "main buttons" bottom right
 		radius 80
 
 	# The afterburner is next to the target display.
+	customizable "Afterburner"
 	visible if "can afterburner"
 	active
 	sprite "ui/round_button_bg"
@@ -3548,6 +3569,7 @@ interface "main buttons" bottom right
 		center 104 478
 		radius 36
 
+	customizable
 	visible
 	active
 	# Overlayed on the navigational panel, which displays something like
@@ -3576,6 +3598,7 @@ interface "main buttons" bottom right
 
 
 interface "main buttons short" bottom right
+	customizable "Attack"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3594,6 +3617,7 @@ interface "main buttons short" bottom right
 		radius 59.5
 		command "Fleet: Fight my target"
 
+	customizable "Missile"
 	visible if "has secondary"
 	active if "secondary selected"
 	sprite "ui/round_button_bg"
@@ -3606,6 +3630,7 @@ interface "main buttons short" bottom right
 		center -232 -101
 		radius 57
 
+	customizable "Menu"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3627,6 +3652,7 @@ interface "main buttons short" bottom right
 		"Pause"
 		"Show main menu"
 
+	customizable "Next enemy"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3639,6 +3665,7 @@ interface "main buttons short" bottom right
 		center -329.5 -104.5
 		radius 29.5
 
+	customizable
 	visible
 	active
 	# The engine will draw the secondary weapons list here.
@@ -3646,6 +3673,7 @@ interface "main buttons short" bottom right
 		from -359 -265 to -232 -170
 
 	anchor top right
+	customizable "Star map"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3658,6 +3686,7 @@ interface "main buttons short" bottom right
 		center -205 35
 		radius 30
 
+	customizable "Jump"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3670,6 +3699,7 @@ interface "main buttons short" bottom right
 		center -270 35
 		radius 30
 
+	customizable "Land"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3682,6 +3712,7 @@ interface "main buttons short" bottom right
 		center -335 35
 		radius 30
 
+	customizable "Next friendly"
 	visible
 	active
 	sprite "ui/round_button_bg"
@@ -3694,6 +3725,7 @@ interface "main buttons short" bottom right
 		center -400 35
 		radius 30
 
+	customizable "Scan"
 	visible if "can scan"
 	active
 	sprite "ui/round_button_bg"
@@ -3706,6 +3738,7 @@ interface "main buttons short" bottom right
 		center -262 98
 		radius 27
 
+	customizable "Cloak"
 	visible if "can cloak"
 	active
 	sprite "ui/round_button_bg"
@@ -3718,6 +3751,7 @@ interface "main buttons short" bottom right
 		center -205 98
 		radius 27
 
+	customizable "Fleet"
 	visible if "has fleet"
 	active
 	sprite "ui/round_button_bg"
@@ -3739,6 +3773,7 @@ interface "main buttons short" bottom right
 		"Fleet: Gather around me"
 		"Fleet: Fight my target"
 
+	customizable "Fighters"
 	visible if "can deploy"
 	active
 	sprite "ui/round_button_bg"
@@ -3751,6 +3786,7 @@ interface "main buttons short" bottom right
 		center -433 98
 		radius 27
 
+	customizable "Fighters"
 	visible if "can recall"
 	active
 	sprite "ui/round_button_bg"
@@ -3763,6 +3799,7 @@ interface "main buttons short" bottom right
 		center -433 98
 		radius 27
 
+	customizable
 	# Overlayed on target display, but the hud doesn't have a panel, so to
 	# handle input, we put it here instead.
 	visible
@@ -3773,6 +3810,7 @@ interface "main buttons short" bottom right
 		radius 80
 
 	# The afterburner is next to the target display.
+	customizable "Afterburner"
 	visible if "can afterburner"
 	active
 	sprite "ui/round_button_bg"
@@ -3785,6 +3823,7 @@ interface "main buttons short" bottom right
 		center 192 315
 		radius 30
 
+	customizable
 	visible
 	active
 	# Overlayed on the navigational panel, which displays something like

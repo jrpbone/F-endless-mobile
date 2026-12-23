@@ -217,6 +217,10 @@ target_sources(EndlessSkyLib PRIVATE
 	MenuPanel.h
 	Message.cpp
 	Message.h
+	ButtonLayout.cpp
+	ButtonLayout.h
+	ButtonLayoutPanel.cpp
+	ButtonLayoutPanel.h
 	MessageLogPanel.cpp
 	MessageLogPanel.h
 	Messages.cpp

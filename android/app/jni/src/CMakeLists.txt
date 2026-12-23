@@ -194,6 +194,8 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/image/MaskManager.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/MenuAnimationPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/MenuPanel.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/ButtonLayout.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/ButtonLayoutPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/MessageLogPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Message.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Messages.cpp

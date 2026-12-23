@@ -16,6 +16,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "MenuPanel.h"
 
 #include "audio/Audio.h"
+#include "ButtonLayoutPanel.h"
 #include "Command.h"
 #include "Files.h"
 #include "text/Font.h"
@@ -213,6 +214,8 @@ bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 	}
 	else if(key == 'p')
 		GetUI().Push(new PreferencesPanel(player));
+	else if(key == 'b')
+		GetUI().Push(new ButtonLayoutPanel());
 	else if(key == 'l' || key == 'm')
 		GetUI().Push(new LoadPanel(player, gamePanels));
 	else if(key == 'n' && (!player.IsLoaded() || (player.Pilot()->IsLocked() && player.IsDead())))
