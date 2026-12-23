@@ -66,6 +66,10 @@ public:
 	static const Command FLEET_JUMP;
 	static const Command TARGET;
 	static const Command NEAREST;
+	// Mobile specific: cycle through ships by distance, or tap the target display.
+	static const Command NEXT_HOSTILE;
+	static const Command NEXT_FRIENDLY;
+	static const Command TAP_TARGET;
 	static const Command NEAREST_ASTEROID;
 	static const Command DEPLOY;
 	static const Command AFTERBURNER;

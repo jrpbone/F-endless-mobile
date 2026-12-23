@@ -831,9 +831,28 @@ void Engine::Step(bool isActive)
 			for(const auto &payload : targetAsteroid->GetPayload())
 				player.Harvest(payload.outfit);
 	}
+	// While landing, or if nothing else is targeted, show the targeted planet.
+	const StellarObject *targetPlanet = nullptr;
+	if(flagship && !object && !isJumping && flagship->GetTargetStellar()
+			&& flagship->GetTargetStellar()->HasValidPlanet()
+			&& (flagship->Commands().Has(Command::LAND) || (!target && !targetAsteroid)))
+	{
+		targetPlanet = flagship->GetTargetStellar();
+		target.reset();
+		targetAsteroid.reset();
+	}
 	if(!target)
 		targetSwizzle = nullptr;
-	if(!target && !targetAsteroid)
+	if(targetPlanet)
+	{
+		info.SetSprite("planet sprite", targetPlanet->GetSprite(), targetPlanet->Facing().Unit(),
+			targetPlanet->GetFrame(step), nullptr);
+		info.SetString("target name", targetPlanet->DisplayName());
+		if(targetPlanet->GetPlanet()->GetGovernment())
+			info.SetString("target type", targetPlanet->GetPlanet()->GetGovernment()->DisplayName());
+		targetVector = targetPlanet->Position() - camera.Center();
+	}
+	else if(!target && !targetAsteroid)
 		info.SetString("target name", "no target");
 	else if(!target)
 	{
@@ -1377,33 +1396,16 @@ void Engine::Draw() const
 	}
 
 	// Draw escort status.
-	Rectangle escortBox = hud->GetBox("escorts");
-	if(Preferences::Has("Onscreen Joystick"))
-	{
-		// Don't let the escort list run underneath the joystick.
-		double joystickTop = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick").Top();
-		if(escortBox.Bottom() > joystickTop && escortBox.Top() < joystickTop)
-			escortBox = Rectangle::WithCorners(escortBox.TopLeft(), Point(escortBox.Right(), joystickTop));
-	}
-	escorts.Draw(escortBox);
+	escorts.Draw(hud->GetBox("escorts"));
 
-	// Draw a onscreen joystick in the bottom left corner, if enabled
-	if(Preferences::Has("Onscreen Joystick"))
+	// The onscreen joystick is only visible while it is being used.
+	if(touchMoveActive && joystickFinger != -1)
 	{
-		const Interface *mapButtonUi = GameData::Interfaces().Get("main buttons");
-		Rectangle bounds = mapButtonUi->GetBox("onscreen joystick");
-		const char* colorStr = "faint";
-		bool joystickMax = touchMoveVector.LengthSquared() > 1;
-		Point jsPos = joystickMax ? touchMoveVector.Unit() : touchMoveVector;
-		if(touchMoveActive)
-			colorStr = isDoubleTap ? "dim" : "dimmer";
-		const Color &color = *GameData::Colors().Get(colorStr);
-		RingShader::Draw(bounds.Center(), bounds.Width()/2, isDoubleTap ? 4.0 : 2.0, 1.0, color);
-
-		if(touchMoveActive)
-		{
-			RingShader::Draw(jsPos * bounds.Width() / 2 + bounds.Center(), 50, 0, color);
-		}
+		double radius = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick").Width() / 2.;
+		Point thumb = touchMoveVector.LengthSquared() > 1. ? touchMoveVector.Unit() : touchMoveVector;
+		const Color &color = *GameData::Colors().Get(isDoubleTap ? "medium" : "dim");
+		RingShader::Draw(joystickOrigin, radius, isDoubleTap ? 4. : 2., 1., color);
+		RingShader::Draw(joystickOrigin + thumb * radius, 48., 0., *GameData::Colors().Get("dimmer"));
 	}
 }
 
@@ -2561,9 +2563,13 @@ void Engine::HandleMouseClicks()
 	// Treat an "empty" click as a request to clear targets and selections.
 	if(!clickTarget && mouseButton == MouseButton::LEFT && !clickedAsteroid && !clickedPlanet)
 	{
+		// With the joystick, a stray tap while steering should not lose the target.
+		// The target can be cleared by double tapping the target display.
+		if(isTouch && Preferences::Has("Onscreen Joystick"))
+			player.ClearSelectedEscorts();
 		// If this is a touch event, treat an "empty" click as a request to move
 		// the flagship in that direction.
-		if(isFingerDown != -1)
+		else if(isFingerDown != -1)
 		{
 			// if the touch is on the flagship, treat it as a request to clear the
 			// target
@@ -2573,9 +2579,8 @@ void Engine::HandleMouseClicks()
 				flagship->SetTargetStellar(nullptr);
 				player.SelectShips({}, false);
 			}
-			else if(!Preferences::Has("Onscreen Joystick"))
+			else
 			{
-				// With the joystick enabled, only the joystick steers.
 				touchMoveActive = true;
 			}
 		}
@@ -2596,22 +2601,20 @@ void Engine::HandleTouchEvents()
 {
 	if(Preferences::Has("Onscreen Joystick"))
 	{
-		const Interface *mapButtonUi = GameData::Interfaces().Get("main buttons");
-		Rectangle bounds = mapButtonUi->GetBox("onscreen joystick");
-		double radius = bounds.Width() / 2;
+		double radius = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick").Width() / 2.;
 
 		bool touchMoveWasActive = touchMoveActive;
 		touchMoveActive = false;
 		touchMoveVector = Point();
 		for(const TouchScreen::Finger &finger : TouchScreen::Fingers())
 		{
-			// The joystick belongs to the finger that first touched down on it,
-			// no matter how far that finger moves. Other fingers are free to
+			// The joystick belongs to the finger that first touched down in its
+			// area, no matter how far that finger moves. Other fingers are free to
 			// press buttons or select targets without disturbing the steering.
-			if(!IsOnJoystick(finger.start))
+			if(joystickFinger == -1 || finger.id != joystickFinger)
 				continue;
 
-			touchMoveVector = (finger.position - bounds.Center()) / radius;
+			touchMoveVector = (finger.position - joystickOrigin) / radius;
 			if(!touchMoveWasActive)
 			{
 				auto now = std::chrono::steady_clock::now();
@@ -2630,7 +2633,11 @@ void Engine::HandleTouchEvents()
 			break;
 		}
 		if(!touchMoveActive)
+		{
+			// The finger may have been lifted while another panel was open.
+			joystickFinger = -1;
 			isDoubleTap = false;
+		}
 	}
 	else if(isTouch)
 	{
@@ -2654,12 +2661,62 @@ void Engine::HandleTouchEvents()
 
 
 
-bool Engine::IsOnJoystick(const Point &p)
+bool Engine::JoystickDown(const Point &p, int fid)
 {
 	if(!Preferences::Has("Onscreen Joystick"))
 		return false;
-	Rectangle bounds = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick");
-	return p.Distance(bounds.Center()) <= bounds.Width() / 2;
+
+	// Only one finger can use the joystick at a time.
+	if(joystickFinger != -1)
+	{
+		for(const TouchScreen::Finger &finger : TouchScreen::Fingers())
+			if(finger.id == joystickFinger && finger.id != fid)
+				return false;
+		joystickFinger = -1;
+	}
+
+	// The area stays in the lower left, even if the screen is small.
+	const Rectangle box = GameData::Interfaces().Get("main buttons")->GetBox("onscreen joystick area");
+	if(p.X() < box.Left() || p.X() > min(box.Right(), Screen::Left() + .4 * Screen::Width())
+			|| p.Y() < max(box.Top(), .02 * Screen::Height()) || p.Y() > box.Bottom())
+		return false;
+	// The list of escorts is in the same corner.
+	if(!escorts.Click(p).empty())
+		return false;
+
+	joystickFinger = fid;
+	joystickOrigin = p;
+	joystickTravel = 0.;
+	joystickStart = chrono::steady_clock::now();
+	return true;
+}
+
+
+
+bool Engine::JoystickMove(const Point &p, int fid)
+{
+	if(joystickFinger == -1 || fid != joystickFinger)
+		return false;
+	joystickTravel = max(joystickTravel, p.Distance(joystickOrigin));
+	return true;
+}
+
+
+
+bool Engine::JoystickUp(int fid, bool &isTap)
+{
+	if(joystickFinger == -1 || fid != joystickFinger)
+		return false;
+	joystickFinger = -1;
+	isTap = joystickTravel < 12. && chrono::steady_clock::now() - joystickStart < chrono::milliseconds(250);
+	return true;
+}
+
+
+
+int Engine::JoystickFinger() const
+{
+	return joystickFinger;
 }
 
 

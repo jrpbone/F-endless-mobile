@@ -153,7 +153,7 @@ void MainPanel::Step()
 		isActive = !ShowHelp(false);
 
 	// Poll zones for any commands that should also be active.
-	Command zoneCommands = GetUI().ZoneCommands(GetUI().IsTop(this));
+	Command zoneCommands = GetUI().ZoneCommands(engine.JoystickFinger());
 	if(!(zoneCommands == Command()))
 		Command::InjectOnceNoEvent(zoneCommands);
 
@@ -221,7 +221,9 @@ void MainPanel::Draw()
 	{
 		Information info;
 		const Interface *mapInterface = GameData::Interfaces().Get("map");
-		const Interface *mapButtonUi = GameData::Interfaces().Get("main buttons");
+		// Short screens don't have room for a column of buttons below the ship status.
+		const Interface *mapButtonUi = GameData::Interfaces().Get(
+			Screen::Height() < 860 ? "main buttons short" : "main buttons");
 		if(player.MapZoom() >= static_cast<int>(mapInterface->GetValue("max zoom")))
 			info.SetCondition("max zoom");
 		if(player.MapZoom() <= static_cast<int>(mapInterface->GetValue("min zoom")))
@@ -517,6 +519,11 @@ bool MainPanel::FingerDown(int x, int y, int fid)
 	bool isActive = (GetUI().Top().get() == this);
 	if (isActive)
 	{
+		engine.Wait();
+		// The joystick comes first, so that steering with one finger and touching
+		// the screen with another is not mistaken for a pinch.
+		if(engine.JoystickDown(Point(x, y), fid))
+			return true;
 		// Check for zoom events
 		if(zoomGesture.FingerDown(Point(x, y), fid))
 		{
@@ -527,7 +534,6 @@ bool MainPanel::FingerDown(int x, int y, int fid)
 		// because it would clear the target that the player may want to act on.
 		if(shipFinger == -1 && Preferences::Has("Show buttons on map"))
 		{
-			engine.Wait();
 			if(Point(x, y).Distance(engine.FlagshipScreenPosition()) < engine.FlagshipTouchRadius())
 			{
 				shipFinger = fid;
@@ -550,6 +556,10 @@ bool MainPanel::FingerMove(int x, int y, int fid)
 	if (!canClick)
 		return false;
 
+	engine.Wait();
+	if(engine.JoystickMove(Point(x, y), fid))
+		return true;
+
 	if(zoomGesture.FingerMove(Point(x, y), fid))
 	{
 		Preferences::ZoomView(zoomGesture.Zoom());
@@ -571,6 +581,19 @@ bool MainPanel::FingerMove(int x, int y, int fid)
 
 bool MainPanel::FingerUp(int x, int y, int fid)
 {
+	engine.Wait();
+	bool isTap = false;
+	if(engine.JoystickUp(fid, isTap))
+	{
+		// A quick tap in the joystick's area can still select a ship or planet.
+		if(isTap)
+		{
+			engine.FingerDown(Point(x, y), fid);
+			engine.FingerUp(Point(x, y), fid);
+		}
+		return true;
+	}
+
 	bool wasZoom = zoomGesture.FingerUp(Point(x, y), fid);
 	if(fid == shipFinger)
 	{
@@ -695,49 +718,33 @@ void MainPanel::ShowShipMenu()
 	auto *menu = new RadialSelectionPanel();
 	menu->ReleaseWithFingerUp(shipFingerPosition, fid);
 	menu->SetPosition(engine.FlagshipScreenPosition());
-	menu->SetRadius(min(150., Screen::Height() * .5 - 45.));
+	menu->SetRadius(min(215., Screen::Height() * .5 - 50.));
 
-	const auto add = [menu](const Command &command, const string &description)
+	// Every action has a fixed place on the wheel. If it can't be used right now it
+	// is dimmed instead of removed, so that the other actions don't move.
+	const auto add = [menu](const Command &command, const string &description, bool enabled = true)
 	{
-		menu->AddOption(command.Icon(), description, [command]() { Command::InjectOnce(command, true); });
+		menu->AddOption(command.Icon(), description,
+			[command]() { Command::InjectOnce(command, true); }, enabled);
 	};
 
-	// Actions for the targeted ship.
-	shared_ptr<Ship> target = flagship->GetTargetShip();
+	const shared_ptr<Ship> target = flagship->GetTargetShip();
+	string shipName = "ship";
 	if(target)
-	{
-		const string name = target->GivenName().empty() ? target->DisplayModelName() : target->GivenName();
-		add(Command::HAIL, "Talk to " + name);
-		if(AI::CanBoard(*flagship, *target))
-			add(Command::BOARD, "Board " + name);
-		if(flagship->Attributes().Get("cargo scan power") || flagship->Attributes().Get("outfit scan power"))
-			add(Command::SCAN, "Scan " + name);
-	}
-
-	// Actions for the targeted planet, or for any planet if none is targeted.
+		shipName = target->GivenName().empty() ? target->DisplayModelName() : target->GivenName();
 	const StellarObject *stellar = flagship->GetTargetStellar();
-	if(stellar && stellar->HasValidPlanet())
-	{
-		const string name = stellar->DisplayName();
-		if(!stellar->GetPlanet()->IsWormhole())
-			add(Command::HAIL_PLANET, "Talk to " + name);
-		add(Command::LAND, (stellar->GetPlanet()->IsWormhole() ? "Enter " : "Land on ") + name);
-	}
-	else
-		add(Command::LAND, "Land");
+	const bool hasPlanet = stellar && stellar->HasValidPlanet() && !stellar->GetPlanet()->IsWormhole();
 
-	// Actions for the flagship itself.
-	add(Command::NEAREST, "Target nearest enemy");
-	if(flagship->Attributes().Get("asteroid scan power"))
-		menu->AddOption("asteroid/small rock/spin", "Target nearest asteroid",
-			[]() { Command::InjectOnce(Command::NEAREST_ASTEROID, true); });
-	if(flagship->Attributes().Get("hyperdrive") || flagship->Attributes().Get("jump drive"))
-		add(Command::JUMP, "Hyperspace jump");
+	add(Command::HAIL, "Talk to " + shipName, target != nullptr);
+	add(Command::BOARD, "Board " + shipName, target && AI::CanBoard(*flagship, *target));
+	menu->AddOption("asteroid/small rock/spin", "Target nearest asteroid",
+		[]() { Command::InjectOnce(Command::NEAREST_ASTEROID, true); },
+		flagship->Attributes().Get("asteroid scan power"));
+	add(Command::FASTFORWARD, "Fast-forward");
 	add(Command::STOP, "Stop");
-	if(flagship->Attributes().Get("cloak"))
-		add(Command::CLOAK, "Cloak");
-	add(Command::MAP, "Star map");
+	add(Command::MESSAGE_LOG, "Message log");
 	add(Command::INFO, "Player info");
+	add(Command::HAIL_PLANET, "Talk to " + (hasPlanet ? stellar->DisplayName() : "planet"), hasPlanet);
 
 	GetUI().Push(menu);
 }

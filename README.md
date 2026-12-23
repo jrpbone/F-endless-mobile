@@ -14,27 +14,34 @@ Endless Sky is a 2D space trading and combat game. Start with a small ship, then
 
 ## What this fork changes
 
-- **Joystick on by default.** It follows the thumb that started on it, even outside the ring, and ignores tiny movements. Tapping empty space no longer steers the ship.
+- **Joystick that follows your hand.** It stays hidden until you touch the lower left part of the screen, then appears under your thumb.
 - **Steer and act at the same time.** Other fingers can press buttons without interrupting the joystick.
-- **New buttons.** Afterburner, land, and target nearest enemy.
-- **Action wheel.** Hold your ship and drag to an action. The game pauses while the wheel is open.
+- **Organized buttons.** Star map, jump and land sit below the ship status, with large attack and missile buttons under your right thumb.
+- **Next enemy and next friendly.** Each starts with the nearest ship, then cycles through the rest.
+- **Ship wheel.** Hold your ship to talk, board, stop and more. Every action keeps its own place.
+- **Easier wheels.** A short drag is enough to choose, and the fleet and menu wheels can also be tapped open.
+- **Planet display.** The target circle shows the planet you are landing on.
 
 ## Controls
 
 | Action | How |
 | --- | --- |
-| Steer and accelerate | Drag the joystick on the left |
+| Steer and accelerate | Touch the lower left area and drag |
 | Afterburner | Hold its button, or double tap and hold the joystick |
-| Fire, missiles, jump, map, land, target enemy | Buttons on the right |
+| Attack, missiles, star map, jump, land | Buttons on the right |
+| Target the next enemy or friendly ship | Their buttons on the right |
 | Target a ship or planet | Tap it |
-| Open the action wheel | Hold your own ship, or drag away from it |
-| Choose an action | Drag to it, then lift your finger |
-| Cancel the wheel | Lift your finger in the middle |
+| Next target | Tap the target circle |
+| Clear the target | Double tap the target circle |
+| Ship wheel | Hold your own ship, or drag away from it |
+| Fleet orders | Hold or tap the fleet button (shown when you have escorts) |
+| Menu wheel | Tap the double arrow in the corner |
+| Cancel a wheel | Lift your finger where you started, or tap an empty spot |
 | Zoom | Pinch |
 
 ![Action wheel with a ship targeted](docs/screenshots/action-wheel.jpg)
 
-The wheel always offers land, target nearest enemy, stop, star map and player info. Depending on your ship and target, it can also offer talk, board, scan, jump, cloak and target asteroid.
+The ship wheel has talk to ship, board, target asteroid, fast-forward, stop, message log, player info and talk to planet. Actions you can't use right now are dimmed.
 
 If the joystick is missing, turn on **Onscreen Joystick** in Preferences.
 

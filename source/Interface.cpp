@@ -1121,6 +1121,7 @@ void Interface::RadialSelectionElement::Place(const Rectangle &bounds, Panel *pa
 			break;
 		case Panel::Event::TOUCH:
 			radial_selection->ReleaseWithFingerUp(e.pos, e.id);
+			radial_selection->SetTapToOpen(true);
 			break;
 		case Panel::Event::BUTTON:
 			radial_selection->ReleaseWithButtonUp(static_cast<SDL_GameControllerButton>(e.id));

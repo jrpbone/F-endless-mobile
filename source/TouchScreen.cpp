@@ -44,7 +44,7 @@ void TouchScreen::Handle(const SDL_Event &event)
 	{
 	case SDL_FINGERDOWN:
 		pos = ToScreenCoordinates(event.tfinger);
-		g_fingers[event.tfinger.fingerId] = {pos, pos};
+		g_fingers[event.tfinger.fingerId] = {static_cast<int>(event.tfinger.fingerId), pos, pos};
 		g_gesture.Start(pos.X(), pos.Y(), event.tfinger.fingerId);
 		break;
 	case SDL_FINGERMOTION:
@@ -52,7 +52,7 @@ void TouchScreen::Handle(const SDL_Event &event)
 		{
 			auto it = g_fingers.find(event.tfinger.fingerId);
 			if(it == g_fingers.end())
-				g_fingers[event.tfinger.fingerId] = {pos, pos};
+				g_fingers[event.tfinger.fingerId] = {static_cast<int>(event.tfinger.fingerId), pos, pos};
 			else
 				it->second.position = pos;
 		}

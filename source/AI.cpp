@@ -4564,7 +4564,76 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 			ship.SetTargetStellar(system->FindStellar(bestDestination));
 	}
 
-	if(activeCommands.Has(Command::NEAREST))
+	// Tapping the target display selects the next ship. A double tap clears the target.
+	if(activeCommands.Has(Command::TAP_TARGET))
+	{
+		auto now = chrono::steady_clock::now();
+		if(now - lastTargetTap < chrono::milliseconds(400))
+		{
+			// Setting the target ship also resets the target asteroid.
+			ship.SetTargetShip(shared_ptr<Ship>());
+			player.SelectEscort(nullptr, false);
+			lastTargetTap = {};
+		}
+		else
+		{
+			lastTargetTap = now;
+			activeCommands |= Command::TARGET;
+		}
+	}
+
+	if(activeCommands.Has(Command::NEXT_HOSTILE | Command::NEXT_FRIENDLY))
+	{
+		// Select the nearest hostile (or non-hostile) ship, then each time this is
+		// repeated the next nearest, until every ship has been visited.
+		const bool wantHostile = activeCommands.Has(Command::NEXT_HOSTILE);
+		const auto isCandidate = [&ship, wantHostile](const Ship &other)
+		{
+			return &other != &ship && !other.IsYours() && other.IsTargetable()
+				&& other.GetSystem() == ship.GetSystem()
+				&& other.GetGovernment()->IsEnemy(ship.GetGovernment()) == wantHostile;
+		};
+		const shared_ptr<Ship> current = ship.GetTargetShip();
+		// Start over if the current target is not part of this cycle.
+		if(!current || !isCandidate(*current))
+			cycledTargets.clear();
+		const auto findNearest = [&]() -> shared_ptr<Ship>
+		{
+			shared_ptr<Ship> nearest;
+			double closest = numeric_limits<double>::infinity();
+			for(const shared_ptr<Ship> &other : ships)
+			{
+				if(!isCandidate(*other) || any_of(cycledTargets.begin(), cycledTargets.end(),
+						[&other](const weak_ptr<Ship> &visited) { return visited.lock() == other; }))
+					continue;
+				double distance = other->Position().Distance(ship.Position());
+				if(distance < closest)
+				{
+					closest = distance;
+					nearest = other;
+				}
+			}
+			return nearest;
+		};
+		shared_ptr<Ship> next = findNearest();
+		if(!next)
+		{
+			// Every ship has been visited, so go back to the nearest one.
+			cycledTargets.clear();
+			next = findNearest();
+		}
+		if(next)
+		{
+			cycledTargets.push_back(next);
+			ship.SetTargetShip(next);
+			player.SelectEscort(nullptr, false);
+			UI::PlaySound(UI::UISound::TARGET);
+		}
+		else
+			Messages::Add({wantHostile ? "There are no hostile ships here." : "There are no friendly ships here.",
+				GameData::MessageCategories().Get("normal")});
+	}
+	else if(activeCommands.Has(Command::NEAREST))
 	{
 		// Find the nearest enemy ship to the flagship. If `Shift` is held, consider friendly ships too.
 		double closest = numeric_limits<double>::infinity();

@@ -13,6 +13,7 @@ You should have received a copy of the GNU General Public License along with
 this program. If not, see <https://www.gnu.org/licenses/>.
 */
 #include "RadialSelectionPanel.h"
+#include "TouchScreen.h"
 #include "Color.h"
 #include "shader/FillShader.h"
 #include "GameData.h"
@@ -33,7 +34,12 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 namespace
 {
-	constexpr float DEAD_ZONE = .75f;
+	// How far to drag before an option is chosen by the direction of the drag.
+	constexpr double DRAG_DISTANCE = 40.;
+	// How close the cursor must be to an icon to choose it directly.
+	constexpr double ICON_DISTANCE = 45.;
+	// Lifting the finger within this many milliseconds counts as a tap.
+	constexpr Uint32 TAP_TIME = 400;
 
 	// Defining some functions here to handle circular math.
 
@@ -61,6 +67,7 @@ void RadialSelectionPanel::ReleaseWithMouseUp(const Point& position, MouseButton
 	// position for the selection logic
 	m_position = position;
 	m_mouse_pos = position;
+	m_start_pos = position;
 	m_triggered_mouse_button = static_cast<int>(button);
 	MoveCursor(position);
 }
@@ -70,6 +77,8 @@ void RadialSelectionPanel::ReleaseWithMouseUp(const Point& position, MouseButton
 void RadialSelectionPanel::ReleaseWithFingerUp(const Point& position, int fid)
 {
 	m_position = position;
+	m_start_pos = position;
+	m_open_time = SDL_GetTicks();
 	m_triggered_finger_id = fid;
 	MoveCursor(position);
 }
@@ -94,12 +103,14 @@ void RadialSelectionPanel::ReleaseWithAxisZero(SDL_GameControllerAxis axis)
 
 
 
-void RadialSelectionPanel::AddOption(const std::string& icon, const std::string& description, std::function<void()> callback)
+void RadialSelectionPanel::AddOption(const std::string& icon, const std::string& description, std::function<void()> callback,
+	bool enabled)
 {
 	m_options.emplace_back(Option {
 		icon,
 		description,
-		callback
+		callback,
+		enabled
 	});
 	
 
@@ -200,6 +211,36 @@ bool RadialSelectionPanel::Release(int x, int y, MouseButton button)
 
 
 
+void RadialSelectionPanel::Step()
+{
+	if(m_triggered_finger_id == -1)
+		return;
+
+	// A very quick tap can be over before this panel is ready to see it.
+	for(const TouchScreen::Finger &finger : TouchScreen::Fingers())
+		if(finger.id == m_triggered_finger_id)
+			return;
+	m_triggered_finger_id = -1;
+	if(m_tap_to_open)
+		m_waiting_for_tap = true;
+	else
+		GetUI().Pop(this);
+}
+
+
+
+bool RadialSelectionPanel::FingerDown(int x, int y, int fid)
+{
+	if(m_waiting_for_tap && m_triggered_finger_id == -1)
+	{
+		m_triggered_finger_id = fid;
+		MoveCursor(Point(x, y));
+	}
+	return true;
+}
+
+
+
 bool RadialSelectionPanel::FingerMove(int x, int y, int fid)
 {
 	if(m_triggered_finger_id == fid)
@@ -217,7 +258,14 @@ bool RadialSelectionPanel::FingerUp(int x, int y, int fid)
 	if(m_triggered_finger_id == fid)
 	{
 		MoveCursor(Point(x, y));
-		ActivateOption();
+		if(m_tap_to_open && !m_waiting_for_tap && m_selected_idx == -1 && SDL_GetTicks() - m_open_time < TAP_TIME)
+		{
+			m_triggered_finger_id = -1;
+			m_waiting_for_tap = true;
+			m_cursor_pos = m_position;
+		}
+		else
+			ActivateOption();
 		return true;
 	}
 	return false;
@@ -279,13 +327,26 @@ bool RadialSelectionPanel::ControllerTriggerReleased(SDL_GameControllerAxis axis
 void RadialSelectionPanel::MoveCursor(const Point& p)
 {
 	m_cursor_pos = p;
-	Point relativePosition = p - m_position;
-	if(relativePosition.LengthSquared() < m_radius * m_radius * (DEAD_ZONE * DEAD_ZONE))
+	m_selected_idx = -1;
+
+	// If the cursor is on an icon, there is no doubt which one is wanted.
+	double closest = m_waiting_for_tap ? ICON_DISTANCE * 1.3 : ICON_DISTANCE;
+	for(int i = 0; i < static_cast<int>(m_options.size()); ++i)
 	{
-		// not close enough to the edge. We don't know what they are pointing at
-		m_selected_idx = -1;
+		double distance = p.Distance(m_position + m_options[i].position);
+		if(distance < closest)
+		{
+			closest = distance;
+			m_selected_idx = i;
+		}
 	}
-	else
+	if(m_selected_idx != -1 || m_waiting_for_tap || m_options.empty())
+		return;
+
+	// Otherwise, a short drag toward an icon is enough. Going back to where the
+	// drag started cancels.
+	Point relativePosition = p - m_position;
+	if(relativePosition.Length() >= DRAG_DISTANCE && p.Distance(m_start_pos) >= DRAG_DISTANCE)
 	{
 		// what angle are we pointing at?
 		relativePosition = relativePosition.Unit();
@@ -305,10 +366,9 @@ void RadialSelectionPanel::MoveCursor(const Point& p)
 void RadialSelectionPanel::ActivateOption()
 {
 	GetUI().Pop(this); 	// quit the dialog
-	if(m_selected_idx >= 0 && m_selected_idx < static_cast<int>(m_options.size()))
-	{
+	if(m_selected_idx >= 0 && m_selected_idx < static_cast<int>(m_options.size())
+			&& m_options[m_selected_idx].enabled)
 		m_options[m_selected_idx].callback();
-	}
 }
 
 
@@ -340,7 +400,7 @@ void RadialSelectionPanel::Draw()
 
 	if(m_selected_idx >= 0 && m_selected_idx < static_cast<int>(m_options.size()))
 		LineShader::Draw(m_position, m_position + m_options[m_selected_idx].position * m_zoom, 3, *color);
-	else
+	else if(!m_waiting_for_tap)
 		LineShader::Draw(m_position, m_cursor_pos, 1, *color);
 
 	const Font &font = FontSet::Get(18);
@@ -350,13 +410,21 @@ void RadialSelectionPanel::Draw()
 	{
 		Point draw_position = m_position + m_options[i].position * m_zoom;
 
+		const bool isSelected = (i == m_selected_idx);
+		const bool isEnabled = m_options[i].enabled;
+		RingShader::Draw(draw_position, isSelected ? 38 : 35, isSelected ? 3 : 1.5, 1,
+			!isEnabled ? *GameData::Colors().Get("dimmer") : isSelected ? *colorBright : *color);
+
 		const Sprite *sprite = nullptr;
 		if(!m_options[i].icon.empty() && (sprite = SpriteSet::Get(m_options[i].icon)))
 		{
-			if(i == m_selected_idx)
-				SpriteShader::Draw(sprite, draw_position);
+			// Fit the icon inside of the ring.
+			const double scale = std::min(1., 46. / std::max(sprite->Width(), sprite->Height()));
+			if(isEnabled)
+				SpriteShader::Draw(sprite, draw_position, scale);
 			else
-				OutlineShader::Draw(sprite, draw_position, {sprite->Width(), sprite->Height()}, *color);
+				OutlineShader::Draw(sprite, draw_position, Point(sprite->Width(), sprite->Height()) * scale,
+					*GameData::Colors().Get("dim"));
 		}
 		else
 		{
@@ -396,12 +464,15 @@ void RadialSelectionPanel::Draw()
 
 	if(m_selected_idx >= 0 && m_selected_idx < static_cast<int>(m_options.size()))
 	{
-		float width = font.Width(m_options[m_selected_idx].description);
+		const Option &option = m_options[m_selected_idx];
+		// The "Fleet:" prefix is only useful in the list of key bindings.
+		const std::string label = option.description.starts_with("Fleet: ")
+			? option.description.substr(7) : option.description;
+		float width = font.Width(label);
 		float height = font.Height();
 		float posx = m_position.X() + (m_labelPos.X() - width / 2.0);
-		float posy = m_position.Y() + (m_labelPos.Y() - height/ 2.0);
-		FillShader::Fill(m_labelPos + m_position, {width, height}, Color(0, .5));
-		font.DrawAliased(m_options[m_selected_idx].description, posx, posy, *colorBright);
+		float posy = m_position.Y() + (m_labelPos.Y() - height / 2.0);
+		FillShader::Fill(m_labelPos + m_position, {width + 12., height + 8.}, Color(0, .7));
+		font.DrawAliased(label, posx, posy, option.enabled ? *colorBright : *color);
 	}
-	
 }

@@ -106,8 +106,13 @@ public:
 	bool FingerDown(const Point &p, int fid);
 	bool FingerUp(const Point &p, int fid);
 	bool FingerMove(const Point &p, int fid);
-	// Check if a screen position is on the onscreen joystick (if it is enabled).
-	static bool IsOnJoystick(const Point &p);
+	// The onscreen joystick appears wherever a finger touches down in its area.
+	// These return true if the joystick is using the given finger.
+	bool JoystickDown(const Point &p, int fid);
+	bool JoystickMove(const Point &p, int fid);
+	// Let go of the joystick. If it was only tapped, isTap is set to true.
+	bool JoystickUp(int fid, bool &isTap);
+	int JoystickFinger() const;
 	// Get the flagship's position on the screen, and how close to it a touch must
 	// be to count as touching it. The radius is zero if it can't be touched.
 	Point FlagshipScreenPosition() const;
@@ -360,6 +365,10 @@ private:
 	std::chrono::steady_clock::time_point last_virtual_joystick_tap_stamp;
 	bool touchMoveActive = false;
 	Point touchMoveVector;
+	int joystickFinger = -1;
+	Point joystickOrigin;
+	double joystickTravel = 0.;
+	std::chrono::steady_clock::time_point joystickStart;
 
 	// Set of asteroids scanned in the current system.
 	std::set<std::string> asteroidsScanned;

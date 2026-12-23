@@ -28,7 +28,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Panel.h"
 #include "shader/PointerShader.h"
 #include "Screen.h"
-#include "Engine.h"
 #include "TouchScreen.h"
 
 #include "SDL.h"
@@ -510,7 +509,7 @@ std::vector<Point> UI::ZonePositions() const
 
 // Return the commands for every activated zone. This function will get polled
 // as part of the engine processing
-Command UI::ZoneCommands(bool joystickActive) const
+Command UI::ZoneCommands(int ignoreFinger) const
 {
 	Command ret;
 	// include touchscreen and mouse pointers when considering zones
@@ -518,7 +517,7 @@ Command UI::ZoneCommands(bool joystickActive) const
 	for(const TouchScreen::Finger &finger : TouchScreen::Fingers())
 	{
 		// A finger that is steering must not press the buttons it slides across.
-		if(joystickActive && Engine::IsOnJoystick(finger.start))
+		if(ignoreFinger != -1 && finger.id == ignoreFinger)
 			TouchScreen::CancelGesture();
 		else
 			pointers.push_back(finger.position);

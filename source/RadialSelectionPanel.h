@@ -33,7 +33,8 @@ public:
 	void ReleaseWithButtonUp(SDL_GameControllerButton button);
 	void ReleaseWithAxisZero(SDL_GameControllerAxis axis);
 
-	void AddOption(const std::string& icon, const std::string& description, std::function<void()> callback);
+	void AddOption(const std::string& icon, const std::string& description, std::function<void()> callback,
+		bool enabled = true);
 	void AddOption(Command command);
 
 	// Adjustable properties
@@ -45,11 +46,17 @@ public:
 	void SetStopAngle(float a);
 	// Set the radius from the center to where the options are drawn
 	void SetRadius(float r);
+	// If the finger that opened this panel is lifted right away, stay open so that
+	// an option can be tapped instead of dragged to.
+	void SetTapToOpen(bool enable) { m_tap_to_open = enable; }
+
+	virtual void Step() override;
 
 protected:
 	virtual bool Hover(int x, int y) override;
 	virtual bool Drag(double dx, double dy) override;
 	virtual bool Release(int x, int y, MouseButton button) override;
+	virtual bool FingerDown(int x, int y, int fid) override;
 	virtual bool FingerMove(int x, int y, int fid) override;
 	virtual bool FingerUp(int x, int y, int fid) override;
 	virtual bool ControllerButtonUp(SDL_GameControllerButton button) override;
@@ -71,6 +78,7 @@ private:
 		std::string icon;
 		std::string description;
 		std::function<void()> callback;
+		bool enabled = true;
 
 		Point position;
 	};
@@ -94,6 +102,11 @@ private:
 	SDL_GameControllerButton m_triggered_button = SDL_CONTROLLER_BUTTON_INVALID;
 	SDL_Keycode m_triggered_key = SDLK_UNKNOWN;
 	int m_triggered_finger_id = -1;
+	bool m_tap_to_open = false;
+	// Whether this panel is staying open, waiting for an option to be tapped.
+	bool m_waiting_for_tap = false;
+	Uint32 m_open_time = 0;
+	Point m_start_pos;
 	int m_triggered_mouse_button = -1;
 	Point m_mouse_pos;
 	Point m_cursor_pos;

@@ -1591,6 +1591,9 @@ interface "hud"
 		center 75 315
 		dimensions 140 140
 	value "target radius" 70
+	image "planet sprite"
+		center 75 315
+		dimensions 100 100
 	visible if "!fast hud sprites"
 	outline "target sprite"
 		center 75 315
@@ -1746,7 +1749,7 @@ interface "hud"
 		to 160 0 bottom left
 	box "messages"
 		from 180 0 bottom left
-		to -335 -100 bottom right
+		to -375 -100 bottom right
 	value "messages reversed" 0
 	value "message animation duration" 30
 	box "ammo"
@@ -3337,221 +3340,461 @@ interface "map: sales key"
 
 
 interface "main buttons" bottom right
+	visible
 	active
 	sprite "ui/round_button_bg"
-		center -40 -40
+		center -33 -438
 		dimensions 60 60
 	sprite "ui/icon_map"
-		center -40 -40
-		dimensions 50 50
+		center -33 -438
+		dimensions 44.4 44.4
 	button "View star map"
-		center -40 -40
-		radius 25
+		center -33 -438
+		radius 30
 
+	visible
 	active
 	sprite "ui/round_button_bg"
-		center -110 -40
+		center -33 -375
 		dimensions 60 60
 	sprite "ui/icon_jump"
-		center -110 -40
-		dimensions 50 50
+		center -33 -375
+		dimensions 44.4 44.4
 	button "Initiate hyperspace jump"
-		center -110 -40
-		radius 25
+		center -33 -375
+		radius 30
 
-	visible if "can deploy"
+	visible
+	active
 	sprite "ui/round_button_bg"
-		center -180 -40
+		center -33 -312
 		dimensions 60 60
-	sprite "ui/icon_deploy"
-		center -180 -40
-		dimensions 50 50
-	button "Deploy / recall fighters"
-		center -180 -40
-		radius 25
+	sprite "ui/icon_land"
+		center -33 -312
+		dimensions 39.6 39.6
+	button "Land on planet / station"
+		center -33 -312
+		radius 30
 
-	visible if "can recall"
+	visible
+	active
 	sprite "ui/round_button_bg"
-		center -180 -40
-		dimensions 60 60
-	sprite "ui/icon_recall"
-		center -180 -40
-		dimensions 50 50
-	button "Deploy / recall fighters"
-		center -180 -40
-		radius 25
+		center -159.5 -203.5
+		dimensions 119 119
+	sprite "ui/icon_fire"
+		center -159.5 -203.5
+		dimensions 95.2 95.2
+	visible if "!can attack"
+	button "Fire primary weapon"
+		center -159.5 -203.5
+		radius 59.5
+	visible if "can attack"
+	button "Fire primary weapon"
+		center -159.5 -203.5
+		radius 59.5
+		command "Fleet: Fight my target"
 
 	visible if "has secondary"
 	active if "secondary selected"
 	sprite "ui/round_button_bg"
-		center -155 -110
-		dimensions 60 60
+		center -232 -101
+		dimensions 114 114
 	sprite "ui/icon_secondary"
-		center -155 -110
-		dimensions 50 50
+		center -232 -101
+		dimensions 84.4 84.4
 	button "Fire secondary weapon"
-		center -155 -110
-		radius 25
-	# The engine will draw the secondary weapons list here.
-	box "ammo"
-		from -200 -145 to -110 -300
-
+		center -232 -101
+		radius 57
 
 	visible
+	active
 	sprite "ui/round_button_bg"
-		center -75 -110
-		dimensions 80 80
-	sprite "ui/icon_fire"
-		center -75 -110
-		dimensions 64 64
-	visible if "!can attack"
-	button "Fire primary weapon"
-		center -75 -110
-		radius 40
-	visible if "can attack"
-	button "Fire primary weapon"
-		center -75 -110
-		radius 40
-		command "Fleet: Fight my target"
-
-	visible
-	sprite "ui/round_button_bg"
-		center -240 -30
-		dimensions 50 50
+		center -38 -40
+		dimensions 60 60
 	sprite "ui/icon_menu"
-		center -240 -30
-		dimensions 44 44
+		center -38 -40
+		dimensions 50.4 50.4
+	# This is in the corner of the screen, where a drag could be mistaken for one
+	# of the system's own gestures. It can be tapped open instead.
 	radial
-		center -240 -30
-		radius 22
-		selection_angles -1.5 1.5
-		selection_radius 185
-
-		"Show main menu"
+		center -38 -40
+		radius 30
+		selection_angles -1.42 -.1
+		selection_radius 240
+		"View message log"
+		"View player info"
 		"Toggle fast-forward"
 		"Pause"
-		"Stop your ship"
-		"View player info"
-		"Land on planet / station"
-		"Board selected ship"
-		"View message log"
-		visible if "can hail"
-		"Talk to selected ship"
-		"Talk to selected planet"
-		visible if "can scan asteroids"
-		"Select nearest asteroid" "asteroid/small rock/spin"
+		"Show main menu"
 
-
-	visible if "can scan"
+	visible
+	active
 	sprite "ui/round_button_bg"
-		center -240 -86
-		dimensions 50 50
-	sprite "ui/icon_scan"
-		center -240 -86
-		dimensions 40 40
-	button "Scan selected ship"
-		center -240 -86
-		radius 22
+		center -329.5 -104.5
+		dimensions 59 59
+	sprite "ui/icon_target"
+		center -329.5 -104.5
+		dimensions 43.7 43.7
+	button "Select next hostile ship"
+		center -329.5 -104.5
+		radius 29.5
 
-
-	visible if "can cloak"
+	visible
+	active
 	sprite "ui/round_button_bg"
-		center -296 -86
-		dimensions 50 50
-	sprite "ui/icon_cloak"
-		center -296 -86
-		dimensions 40 40
-	button "Toggle cloaking device"
-		center -296 -86
-		radius 22
-
-	visible if "has fleet"
-	sprite "ui/round_button_bg"
-		center -296 -30
-		dimensions 50 50
-	sprite "ui/icon_fleet"
-		center -296 -30
-		dimensions 40 40
-	radial
-		center -296 -30
-		radius 22
-		selection_angles -1.5 1.1
-		selection_radius 150
-
-		"Fleet: Fight my target"
-		"Fleet: Gather around me"
-		"Fleet: Hold position"
-		"Fleet: Harvest flotsam"
-		"Fleet: Toggle ammo usage"
-		"Fleet: Toggle Formation"
-		"Initiate fleet jump"
+		center -33 -249
+		dimensions 60 60
+	sprite "ui/icon_target_friendly"
+		center -33 -249
+		dimensions 44.4 44.4
+	button "Select next friendly ship"
+		center -33 -249
+		radius 30
 
 	visible if "can afterburner"
+	active
 	sprite "ui/round_button_bg"
-		center -40 -182
-		dimensions 58 58
+		center -101 -341
+		dimensions 54 54
 	sprite "ui/icon_afterburner"
-		center -40 -182
-		dimensions 44 44
+		center -101 -341
+		dimensions 40 40
 	button "Fire afterburner"
-		center -40 -182
+		center -101 -341
 		radius 27
 
-	visible if "can land"
+	visible if "can scan"
+	active
 	sprite "ui/round_button_bg"
-		center -285 -142
+		center -101 -399
 		dimensions 54 54
-	sprite "ui/icon_land"
-		center -285 -142
-		dimensions 36 36
-	button "Land on planet / station"
-		center -285 -142
-		radius 25
+	sprite "ui/icon_scan"
+		center -101 -399
+		dimensions 35.6 35.6
+	button "Scan selected ship"
+		center -101 -399
+		radius 27
 
-	visible if "has flagship"
+	visible if "can cloak"
+	active
 	sprite "ui/round_button_bg"
-		center -226 -142
+		center -101 -457
 		dimensions 54 54
-	sprite "ui/icon_target"
-		center -226 -142
+	sprite "ui/icon_cloak"
+		center -101 -457
+		dimensions 35.6 35.6
+	button "Toggle cloaking device"
+		center -101 -457
+		radius 27
+
+	visible if "has fleet"
+	active
+	sprite "ui/round_button_bg"
+		center -167 -341
+		dimensions 54 54
+	sprite "ui/icon_fleet"
+		center -167 -341
 		dimensions 40 40
-	button "Select nearest hostile ship"
-		center -226 -142
-		radius 25
+	radial
+		center -167 -341
+		radius 33
+		selection_angles -2.79 -.17
+		selection_radius 200
+		"Initiate fleet jump"
+		"Fleet: Toggle Formation"
+		"Fleet: Toggle ammo usage"
+		"Fleet: Harvest flotsam"
+		"Fleet: Hold position"
+		"Fleet: Gather around me"
+		"Fleet: Fight my target"
+
+	visible if "can deploy"
+	active
+	sprite "ui/round_button_bg"
+		center -33 -161
+		dimensions 54 54
+	sprite "ui/icon_deploy"
+		center -33 -161
+		dimensions 40 40
+	button "Deploy / recall fighters"
+		center -33 -161
+		radius 27
+
+	visible if "can recall"
+	active
+	sprite "ui/round_button_bg"
+		center -33 -161
+		dimensions 54 54
+	sprite "ui/icon_recall"
+		center -33 -161
+		dimensions 40 40
+	button "Deploy / recall fighters"
+		center -33 -161
+		radius 27
+
+	visible
+	active
+	# The engine will draw the secondary weapons list here.
+	box "ammo"
+		from -359 -265 to -232 -170
 
 	# Overlayed on target display, but the hud doesn't have a panel, so to
 	# handle input, we put it here instead.
 	visible
 	active
 	anchor top left
-	button "Select next ship"
+	button "Tap target display"
 		center 75 315
 		radius 80
 
 	# Overlayed on the navigational panel, which displays something like
 	# "Can land on: Earth"
-	visible
-	active
 	button "Land on planet / station"
 		from 200 0 to 380 60
 
 	# hidden button in top-left corner that turns on fast-forwarding
-	visible
-	active
-	anchor top left
 	button "Toggle fast-forward"
 		from 0 0 to 48 48
 
-
-	# box in bottom left corner that defines a location for the onscreen joystick
 	anchor bottom left
-	active if "onscreen joystick"
+	# The size of the onscreen joystick. It is drawn wherever it is touched.
 	box "onscreen joystick"
 		center 128 -128
 		dimensions 192 192
+	# Where a touch will bring up the joystick. This leaves out a strip along the
+	# bottom of the screen, where the system watches for its own gestures.
+	box "onscreen joystick area"
+		from 0 -440 to 588 -36
 
-	# This button doesn't do anything. It is here to swallow any clicks on the
-	# onscreen joystick, in case some of these controls overlap
-	button ^ ""
+
+
+interface "main buttons short" bottom right
+	visible
+	active
+	sprite "ui/round_button_bg"
+		center -159.5 -203.5
+		dimensions 119 119
+	sprite "ui/icon_fire"
+		center -159.5 -203.5
+		dimensions 95.2 95.2
+	visible if "!can attack"
+	button "Fire primary weapon"
+		center -159.5 -203.5
+		radius 59.5
+	visible if "can attack"
+	button "Fire primary weapon"
+		center -159.5 -203.5
+		radius 59.5
+		command "Fleet: Fight my target"
+
+	visible if "has secondary"
+	active if "secondary selected"
+	sprite "ui/round_button_bg"
+		center -232 -101
+		dimensions 114 114
+	sprite "ui/icon_secondary"
+		center -232 -101
+		dimensions 84.4 84.4
+	button "Fire secondary weapon"
+		center -232 -101
+		radius 57
+
+	visible
+	active
+	sprite "ui/round_button_bg"
+		center -38 -40
+		dimensions 60 60
+	sprite "ui/icon_menu"
+		center -38 -40
+		dimensions 50.4 50.4
+	# This is in the corner of the screen, where a drag could be mistaken for one
+	# of the system's own gestures. It can be tapped open instead.
+	radial
+		center -38 -40
+		radius 30
+		selection_angles -1.42 -.1
+		selection_radius 240
+		"View message log"
+		"View player info"
+		"Toggle fast-forward"
+		"Pause"
+		"Show main menu"
+
+	visible
+	active
+	sprite "ui/round_button_bg"
+		center -329.5 -104.5
+		dimensions 59 59
+	sprite "ui/icon_target"
+		center -329.5 -104.5
+		dimensions 43.7 43.7
+	button "Select next hostile ship"
+		center -329.5 -104.5
+		radius 29.5
+
+	visible
+	active
+	# The engine will draw the secondary weapons list here.
+	box "ammo"
+		from -359 -265 to -232 -170
+
+	anchor top right
+	visible
+	active
+	sprite "ui/round_button_bg"
+		center -205 35
+		dimensions 60 60
+	sprite "ui/icon_map"
+		center -205 35
+		dimensions 44.4 44.4
+	button "View star map"
+		center -205 35
+		radius 30
+
+	visible
+	active
+	sprite "ui/round_button_bg"
+		center -270 35
+		dimensions 60 60
+	sprite "ui/icon_jump"
+		center -270 35
+		dimensions 44.4 44.4
+	button "Initiate hyperspace jump"
+		center -270 35
+		radius 30
+
+	visible
+	active
+	sprite "ui/round_button_bg"
+		center -335 35
+		dimensions 60 60
+	sprite "ui/icon_land"
+		center -335 35
+		dimensions 39.6 39.6
+	button "Land on planet / station"
+		center -335 35
+		radius 30
+
+	visible
+	active
+	sprite "ui/round_button_bg"
+		center -400 35
+		dimensions 60 60
+	sprite "ui/icon_target_friendly"
+		center -400 35
+		dimensions 44.4 44.4
+	button "Select next friendly ship"
+		center -400 35
+		radius 30
+
+	visible if "can afterburner"
+	active
+	sprite "ui/round_button_bg"
+		center -319 98
+		dimensions 54 54
+	sprite "ui/icon_afterburner"
+		center -319 98
+		dimensions 40 40
+	button "Fire afterburner"
+		center -319 98
+		radius 27
+
+	visible if "can scan"
+	active
+	sprite "ui/round_button_bg"
+		center -262 98
+		dimensions 54 54
+	sprite "ui/icon_scan"
+		center -262 98
+		dimensions 35.6 35.6
+	button "Scan selected ship"
+		center -262 98
+		radius 27
+
+	visible if "can cloak"
+	active
+	sprite "ui/round_button_bg"
+		center -205 98
+		dimensions 54 54
+	sprite "ui/icon_cloak"
+		center -205 98
+		dimensions 35.6 35.6
+	button "Toggle cloaking device"
+		center -205 98
+		radius 27
+
+	visible if "has fleet"
+	active
+	sprite "ui/round_button_bg"
+		center -376 98
+		dimensions 54 54
+	sprite "ui/icon_fleet"
+		center -376 98
+		dimensions 40 40
+	radial
+		center -376 98
+		radius 33
+		selection_angles -3.2 -1.4
+		selection_radius 235
+		"Initiate fleet jump"
+		"Fleet: Toggle Formation"
+		"Fleet: Toggle ammo usage"
+		"Fleet: Harvest flotsam"
+		"Fleet: Hold position"
+		"Fleet: Gather around me"
+		"Fleet: Fight my target"
+
+	visible if "can deploy"
+	active
+	sprite "ui/round_button_bg"
+		center -433 98
+		dimensions 54 54
+	sprite "ui/icon_deploy"
+		center -433 98
+		dimensions 40 40
+	button "Deploy / recall fighters"
+		center -433 98
+		radius 27
+
+	visible if "can recall"
+	active
+	sprite "ui/round_button_bg"
+		center -433 98
+		dimensions 54 54
+	sprite "ui/icon_recall"
+		center -433 98
+		dimensions 40 40
+	button "Deploy / recall fighters"
+		center -433 98
+		radius 27
+
+	# Overlayed on target display, but the hud doesn't have a panel, so to
+	# handle input, we put it here instead.
+	visible
+	active
+	anchor top left
+	button "Tap target display"
+		center 75 315
+		radius 80
+
+	# Overlayed on the navigational panel, which displays something like
+	# "Can land on: Earth"
+	button "Land on planet / station"
+		from 200 0 to 380 60
+
+	# hidden button in top-left corner that turns on fast-forwarding
+	button "Toggle fast-forward"
+		from 0 0 to 48 48
+
+	anchor bottom left
+	# The size of the onscreen joystick. It is drawn wherever it is touched.
+	box "onscreen joystick"
 		center 128 -128
-		radius 96
+		dimensions 192 192
+	# Where a touch will bring up the joystick. This leaves out a strip along the
+	# bottom of the screen, where the system watches for its own gestures.
+	box "onscreen joystick area"
+		from 0 -440 to 588 -36
+
+
+

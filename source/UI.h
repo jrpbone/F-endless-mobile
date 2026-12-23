@@ -107,7 +107,7 @@ public:
 	static void PlaySound(UISound sound);
 
 	std::vector<Point> ZonePositions() const;
-	Command ZoneCommands(bool joystickActive = false) const;
+	Command ZoneCommands(int ignoreFinger = -1) const;
 
 private:
 	// If a push or pop is queued, apply it.

@@ -26,6 +26,7 @@ public:
    // A finger that is currently down, and where it first touched the screen.
    struct Finger
    {
+      int id;
       Point start;
       Point position;
    };

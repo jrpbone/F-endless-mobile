@@ -22,6 +22,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Point.h"
 #include "RoutePlan.h"
 
+#include <chrono>
 #include <cstdint>
 #include <list>
 #include <map>
@@ -253,6 +254,10 @@ private:
 
 	// Command applied by the player's "autopilot."
 	Command autoPilot;
+
+	// Ships already visited while cycling through hostile or friendly targets.
+	std::vector<std::weak_ptr<Ship>> cycledTargets;
+	std::chrono::steady_clock::time_point lastTargetTap;
 	// Position of the cursor, for when the player is using mouse turning or manual turret aiming.
 	Point mousePosition;
 	// General firing command for ships. This is a data member to avoid
