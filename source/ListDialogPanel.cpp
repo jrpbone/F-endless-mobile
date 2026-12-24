@@ -96,6 +96,14 @@ void ListDialogPanel::UpdateList(const vector<string> &newOptions)
 
 
 
+void ListDialogPanel::SetHeight(int newHeight)
+{
+	height = newHeight;
+	ListDialogPanel::Resize();
+}
+
+
+
 void ListDialogPanel::Draw()
 {
 	ClearZones();

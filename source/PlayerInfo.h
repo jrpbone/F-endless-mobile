@@ -164,6 +164,12 @@ public:
 	Account &Accounts();
 	// Calculate the daily salaries for crew, not counting crew on "parked" ships.
 	int64_t Salaries() const;
+	// Get how many crew members are paid, which is everyone except for the player.
+	int64_t PaidCrew() const;
+	// Some of your crew members have died, so they will not be paid for this month.
+	void LoseCrewPay(int64_t lostCrew);
+	// Get the number of days until crew are paid, if they are paid monthly.
+	int DaysUntilPayday() const;
 	// Calculate the daily maintenance cost and generated income for all ships and in cargo outfits.
 	FleetBalance MaintenanceAndReturns() const;
 
@@ -492,6 +498,8 @@ private:
 	bool CanBeSaved() const;
 	// Handle the daily salaries and payments.
 	void DoAccounting();
+	// Crew members of destroyed ships are not paid for this month.
+	void LosePayOfDestroyedShips();
 
 	// Whether the player has clearance to the planet they're currently landed on.
 	bool HasClearance() const;
@@ -521,6 +529,8 @@ private:
 	double idleTime = 0.;
 
 	Account accounts;
+	// Destroyed ships whose crew have already lost their pay. Only used for comparison.
+	std::set<const Ship *> unpaidShips;
 	// The licenses that the player owns.
 	std::set<std::string> licenses;
 

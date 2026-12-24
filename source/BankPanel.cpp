@@ -22,6 +22,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/DisplayText.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "Gamerules.h"
 #include "Information.h"
 #include "Interface.h"
 #include "PlayerInfo.h"
@@ -119,7 +120,10 @@ void BankPanel::Draw()
 	int64_t maintenanceDue = player.Accounts().MaintenanceDue();
 	// Figure out how many rows of the display are for mortgages, and also check
 	// whether multiple mortgages have to be combined into the last row.
-	mortgageRows = MAX_ROWS - (salaries != 0 || crewSalariesOwed != 0) - (b.maintenanceCosts != 0 || maintenanceDue != 0)
+	const bool isMonthly = GameData::GetGamerules().MonthlyCrewPay();
+	const int64_t crewPayAccrued = player.Accounts().CrewPayAccrued();
+	mortgageRows = MAX_ROWS - (isMonthly && (salaries || crewPayAccrued))
+		- (salaries != 0 || crewSalariesOwed != 0 || crewPayAccrued != 0) - (b.maintenanceCosts != 0 || maintenanceDue != 0)
 		- (b.assetsReturns != 0 || salariesIncome != 0 || tributeIncome != 0);
 	int mortgageCount = player.Accounts().Mortgages().size();
 	mergedMortgages = (mortgageCount > mortgageRows);
@@ -176,7 +180,7 @@ void BankPanel::Draw()
 	}
 	table.SetColor(unselected);
 	// Draw the salaries, if necessary.
-	if(salaries || crewSalariesOwed)
+	if(salaries || crewSalariesOwed || crewPayAccrued)
 	{
 		// Include salaries in the total daily payment.
 		totalPayment += salaries;
@@ -233,6 +237,17 @@ void BankPanel::Draw()
 	table.Draw("total:", selected);
 	table.Draw(Format::AbbreviatedNumber(totalPayment), unselected);
 	table.Advance();
+
+	// If crew are paid monthly, show when that is and how much it will be.
+	if(isMonthly && (salaries || crewPayAccrued))
+	{
+		const int days = player.DaysUntilPayday();
+		const int64_t total = crewPayAccrued + salaries * days;
+		table.DrawAt(Point(0., FIRST_Y + 190.));
+		table.DrawCustom({"Crew pay so far: " + Format::AbbreviatedNumber(crewPayAccrued) + ". Payday is in " + to_string(days)
+			+ (days == 1 ? " day" : " days") + ", for about " + Format::AbbreviatedNumber(total) + ".",
+			Layout(460, Truncate::MIDDLE)}, unselected);
+	}
 
 	// Draw the credit score.
 	table.DrawAt(Point(0., FIRST_Y + 210.));

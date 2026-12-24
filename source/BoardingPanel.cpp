@@ -30,6 +30,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Government.h"
 #include "Information.h"
 #include "Interface.h"
+#include "ListDialogPanel.h"
 #include "Messages.h"
 #include "PlayerInfo.h"
 #include "Preferences.h"
@@ -206,8 +207,11 @@ void BoardingPanel::Draw()
 	Information info;
 	if(CanExit())
 		info.SetCondition("can exit");
-	if(CanTake() == CanTakeResult::CAN_TAKE)
+	// If there is no space for the selected item, the button offers to make space for it.
+	if(CanTake() == CanTakeResult::CAN_TAKE || (CanTake() == CanTakeResult::NO_CARGO_SPACE && CanJettison()))
 		info.SetCondition("can take");
+	if(CanJettison())
+		info.SetCondition("can jettison");
 	if(CanCapture())
 		info.SetCondition("can capture");
 	if(CanAttack() && (you->Crew() > 1 || !victim->RequiredCrew()))
@@ -377,7 +381,15 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 			else if(canTake == CanTakeResult::NO_SELECTION)
 				message = "No item selected.";
 			else if(canTake == CanTakeResult::NO_CARGO_SPACE)
+			{
 				message = "You do not have enough cargo space to take this item, and you cannot install it as ammo.";
+				if(CanJettison())
+				{
+					GetUI().Push(DialogPanel::CallFunctionIfOk(this, &BoardingPanel::ShowCargo,
+						message + "\n\tDo you want to jettison some of your cargo?"));
+					return true;
+				}
+			}
 			else
 				message = "You cannot plunder now.";
 
@@ -434,6 +446,11 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 		}
 		else
 			selectedPlunder.Take(count);
+	}
+	else if(key == 'j')
+	{
+		if(CanJettison())
+			ShowCargo();
 	}
 	else if(!isCapturing &&
 			(key == SDLK_UP || key == SDLK_DOWN || key == SDLK_PAGEUP
@@ -562,6 +579,7 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 				message += "They lose " + to_string(enemyCasualties) + " crew.";
 			AddMessage(message);
 			player.AddBoardingCasualties(victim, yourCasualties);
+			player.LoseCrewPay(yourCasualties);
 
 			// Check if either ship has been captured.
 			if(!you->Crew())
@@ -908,6 +926,93 @@ void BoardingPanel::DoKeyboardNavigation(SDL_Keycode key)
 	double minimumScroll = max(0., 20. * selected - 200.);
 	double maximumScroll = 20. * selected;
 	scroll.Set(clamp<double>(scroll, minimumScroll, maximumScroll));
+}
+
+
+
+// Check if there is anything in your cargo hold that can be jettisoned.
+bool BoardingPanel::CanJettison() const
+{
+	return !playerDied && !isCapturing && you->GetSystem()
+		&& (you->Cargo().CommoditiesSize() || you->Cargo().HasOutfits());
+}
+
+
+
+// Show a list of your cargo to choose what to jettison. Mission cargo is not included.
+void BoardingPanel::ShowCargo()
+{
+	const CargoHold &cargo = you->Cargo();
+	const System &system = *player.GetSystem();
+	ownCargo.clear();
+	ownCargoNames.clear();
+	for(const auto &[commodity, count] : cargo.Commodities())
+		if(count > 0)
+			ownCargo.emplace_back(commodity, count, system.Trade(commodity));
+	for(const auto &[outfit, count] : cargo.Outfits())
+		if(count > 0)
+			ownCargo.emplace_back(outfit, count, true);
+	if(ownCargo.empty())
+		return;
+
+	// List whatever is worth the least per ton first.
+	ranges::sort(ownCargo, [](const Plunder &a, const Plunder &b) { return b < a; });
+	for(const Plunder &item : ownCargo)
+	{
+		const Outfit *outfit = item.GetOutfit();
+		ownCargoNames.push_back(item.Name() + ": " + (outfit ? Format::Number(item.Count()) + ", "
+			+ Format::MassString(outfit->Mass()) + " each" : Format::MassString(item.Count())));
+	}
+
+	ListDialogPanel *list = ListDialogPanel::ShowList("Jettison (" + Format::MassString(cargo.Free()) + " free)",
+		ownCargoNames, ownCargoNames.front(),
+		DialogPanel::FunctionButton(this, "Choose", 'c', &BoardingPanel::SelectCargo),
+		DialogPanel::FunctionButton());
+	list->SetHeight(220);
+	GetUI().Push(list);
+}
+
+
+
+bool BoardingPanel::SelectCargo(const string &item)
+{
+	const auto it = ranges::find(ownCargoNames, item);
+	if(it == ownCargoNames.end())
+		return false;
+
+	selectedCargo = it - ownCargoNames.begin();
+	const bool isOutfit = ownCargo[selectedCargo].GetOutfit();
+	const int count = ownCargo[selectedCargo].Count();
+	const string message = isOutfit ? "Jettison how many?" : "Jettison how many tons?";
+	GetUI().Push(DialogPanel::RequestPositiveInteger(this, &BoardingPanel::Jettison, message, count));
+	return true;
+}
+
+
+
+void BoardingPanel::Jettison(int count)
+{
+	if(selectedCargo < 0 || selectedCargo >= static_cast<int>(ownCargo.size()))
+		return;
+
+	const Plunder &item = ownCargo[selectedCargo];
+	count = min(count, item.Count());
+	int64_t loss = 0;
+	if(const Outfit *outfit = item.GetOutfit())
+	{
+		loss = count * outfit->Cost();
+		you->Jettison(outfit, count, false, &player);
+	}
+	else
+	{
+		loss = player.GetBasis(item.Name(), count);
+		player.AdjustBasis(item.Name(), -loss);
+		you->Jettison(item.Name(), count);
+	}
+	selectedCargo = -1;
+	if(loss)
+		Messages::Add({"You jettisoned " + Format::CreditString(loss) + " worth of cargo.",
+			GameData::MessageCategories().Get("normal")});
 }
 
 

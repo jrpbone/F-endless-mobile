@@ -3073,6 +3073,25 @@ bool Ship::IsDisabled() const
 
 
 
+// Check if this ship has been disabled for long enough that the gamerules make
+// it hard to damage.
+bool Ship::IsProtected() const
+{
+	const Gamerules &rules = GameData::GetGamerules();
+	return rules.ProtectDisabledShips() && !mustBeDestroyed && !IsDestroyed() && IsDisabled()
+		&& disabledFrames >= rules.ProtectDisabledDelay() * 60.;
+}
+
+
+
+// Ships that a mission requires the player to destroy are never protected.
+void Ship::SetMustBeDestroyed()
+{
+	mustBeDestroyed = true;
+}
+
+
+
 bool Ship::IsBoarding() const
 {
 	return isBoarding;
@@ -5396,6 +5415,7 @@ void Ship::DoGeneration()
 	levels.hull = min(levels.hull, maxHull);
 
 	isDisabled = isOverheated || levels.hull < minimumHull || (!crew && RequiredCrew());
+	disabledFrames = IsDisabled() ? disabledFrames + 1 : 0;
 
 	// Update ship supply levels.
 	if(isDisabled)

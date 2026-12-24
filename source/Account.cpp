@@ -40,6 +40,7 @@ void Account::Load(const DataNode &node, bool clearFirst)
 	{
 		credits = 0;
 		crewSalariesOwed = 0;
+		crewPayAccrued = 0;
 		maintenanceDue = 0;
 		creditScore = 400;
 		mortgages.clear();
@@ -64,6 +65,8 @@ void Account::Load(const DataNode &node, bool clearFirst)
 		}
 		else if(key == "salaries" && hasValue)
 			crewSalariesOwed = child.Value(1);
+		else if(key == "salaries accrued" && hasValue)
+			crewPayAccrued = child.Value(1);
 		else if(key == "maintenance" && hasValue)
 			maintenanceDue = child.Value(1);
 		else if(key == "score" && hasValue)
@@ -99,6 +102,8 @@ void Account::Save(DataWriter &out) const
 		}
 		if(crewSalariesOwed)
 			out.Write("salaries", crewSalariesOwed);
+		if(crewPayAccrued)
+			out.Write("salaries accrued", crewPayAccrued);
 		if(maintenanceDue)
 			out.Write("maintenance", maintenanceDue);
 		out.Write("score", creditScore);
@@ -269,7 +274,7 @@ string Account::Step(int64_t assets, int64_t salaries, int64_t maintenance)
 	// Keep track of your net worth over the last HISTORY days.
 	if(history.size() > HISTORY)
 		history.erase(history.begin());
-	history.push_back(credits + assets - crewSalariesOwed - maintenanceDue);
+	history.push_back(credits + assets - crewSalariesOwed - crewPayAccrued - maintenanceDue);
 
 	// If you failed to pay any debt, your credit score drops. Otherwise, even
 	// if you have no debts, it increases. (Because, having no debts at all
@@ -339,6 +344,38 @@ void Account::SetSalaryIncome(const string &name, int64_t amount)
 		salariesIncome.erase(name);
 	else
 		salariesIncome[name] = amount;
+}
+
+
+
+int64_t Account::CrewPayAccrued() const
+{
+	return crewPayAccrued;
+}
+
+
+
+void Account::AccrueCrewPay(int64_t amount)
+{
+	crewPayAccrued += amount;
+}
+
+
+
+void Account::ForfeitCrewPay(int64_t lostCrew, int64_t totalCrew)
+{
+	if(lostCrew <= 0 || totalCrew <= 0)
+		return;
+	crewPayAccrued -= crewPayAccrued * min(lostCrew, totalCrew) / totalCrew;
+}
+
+
+
+int64_t Account::CollectCrewPay()
+{
+	int64_t amount = crewPayAccrued;
+	crewPayAccrued = 0;
+	return amount;
 }
 
 

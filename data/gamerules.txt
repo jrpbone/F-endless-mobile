@@ -81,3 +81,11 @@
 	
 	"take off protection" "loose"
 	"take off protection duration" 180
+	
+	"protect disabled ships" true
+	"protect disabled delay" 2.5
+	"protect disabled hit chance" .3333
+	"protect disabled own hit chance" .3333
+	
+	"monthly crew pay" true
+	"monthly crew pay amount" 1000

@@ -41,6 +41,8 @@ public:
 		const DialogPanel::FunctionButton &buttonOne, const DialogPanel::FunctionButton &buttonThree);
 
 	void UpdateList(const std::vector<std::string> &newOptions);
+	// Make room for more rows.
+	void SetHeight(int newHeight);
 
 	virtual void Draw() override;
 

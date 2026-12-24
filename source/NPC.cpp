@@ -256,6 +256,8 @@ void NPC::Load(const DataNode &node, const ConditionsStore *playerConditions,
 		ship->SetGovernment(government);
 		ship->SetPersonality(personality);
 		ship->SetIsSpecial();
+		if(succeedIf & ShipEvent::DESTROY)
+			ship->SetMustBeDestroyed();
 		ship->FinishLoading(false);
 	}
 }
@@ -685,6 +687,8 @@ NPC NPC::Instantiate(const PlayerInfo &player, map<string, string> &subs, const 
 	{
 		ship->SetGovernment(result.government);
 		ship->SetIsSpecial();
+		if(result.succeedIf & ShipEvent::DESTROY)
+			ship->SetMustBeDestroyed();
 		ship->SetPersonality(result.personality);
 		if(result.personality.IsDerelict())
 			ship->Disable();

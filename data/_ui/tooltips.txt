@@ -2087,6 +2087,26 @@ tip "Permadeath"
 	`- "lock on takeoff": When you depart from a planet, this pilot will be locked. It will be unlocked again upon landing on a planet. Forces the "Restricted save loading" gamerule to be on.`
 	`- "delete on takeoff": When you depart from a planet, this pilot's save file will be deleted and will only be recreated when you land. Forces the "Single save file" and "Restricted save loading" gamerules to be on.`
 
+tip "Protect disabled ships"
+	`If true, a ship that has been disabled for a few seconds becomes hard to damage, so that you have time to board it. Shots that fail to do damage fly past it.`
+	`A ship that is your flagship's target always takes full damage from you. Hitting any other disabled ship by accident does not affect your reputation. Weapons fired by you and your escorts never damage your own ships.`
+	`Ships that a mission requires you to destroy are not protected.`
+
+tip "Seconds before protection"
+	`How long a ship must be disabled before it is protected. Repairing the ship ends its protection.`
+
+tip "Chance to hit"
+	`The chance that a shot does damage to a protected ship, no matter who fired it. At 0%, only you can damage it, by targeting it.`
+
+tip "Chance to hit (my ships)"
+	`The same chance, but for your own disabled ships. It applies to every shot fired at them, including by enemies that are targeting them.`
+
+tip "Pay crew monthly"
+	`If true, crew salaries add up every day and are paid on the first day of each month. Crew members who die before that day are not paid. If false, each crew member is paid 100 credits every day.`
+
+tip "Monthly pay per crew"
+	`How many credits each crew member other than yourself earns in a full month.`
+
 tip "Single save file"
 	`If true, this pilot will only be able to have a single save file at a time. You will be unable to create snapshots and the game will not create autosaves for previous days. Only your most recent landing point will be saved.`
 

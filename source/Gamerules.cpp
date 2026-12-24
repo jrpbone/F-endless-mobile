@@ -109,6 +109,12 @@ const string Gamerules::FRIENDLY_FIRE_CARRIER_EXCEPTION = "friendly fire carrier
 const string Gamerules::FRIENDLY_FIRE_DMG_MULT = "friendly fire damage multiplier";
 const string Gamerules::TAKE_OFF_PROTECTION = "take off protection";
 const string Gamerules::TAKE_OFF_PROTECTION_DURATION = "take off protection duration";
+const string Gamerules::PROTECT_DISABLED = "protect disabled ships";
+const string Gamerules::PROTECT_DISABLED_DELAY = "protect disabled delay";
+const string Gamerules::PROTECT_DISABLED_HIT_CHANCE = "protect disabled hit chance";
+const string Gamerules::PROTECT_DISABLED_OWN_HIT_CHANCE = "protect disabled own hit chance";
+const string Gamerules::MONTHLY_CREW_PAY = "monthly crew pay";
+const string Gamerules::MONTHLY_CREW_PAY_AMOUNT = "monthly crew pay amount";
 
 
 
@@ -1092,6 +1098,109 @@ Gamerules::Gamerules()
 		return std::nullopt;
 	});
 
+	settings[PROTECT_DISABLED] = Setting::TrueFalse("Protect disabled ships");
+	settings[PROTECT_DISABLED].SetOnToggleFunc([this](UI *) -> void {
+		storage.protectDisabled = !storage.protectDisabled;
+	});
+	settings[PROTECT_DISABLED].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.protectDisabled = preset.storage.protectDisabled;
+		return storage.protectDisabled;
+	});
+
+	settings[PROTECT_DISABLED_DELAY] = Setting::Unique("Seconds before protection");
+	settings[PROTECT_DISABLED_DELAY].SetDisplayFunc([this]() -> pair<string, bool> {
+		return make_pair(Format::Number(storage.protectDisabledDelay, 2), ProtectDisabledShips());
+	});
+	settings[PROTECT_DISABLED_DELAY].SetOnToggleFunc([this](UI *ui) -> void {
+		if(!ui)
+			return;
+		string message = "How many seconds after being disabled does a ship become protected? (0 or more.)";
+		auto validate = [](double value) -> bool { return value >= 0.; };
+		ui->Push(DialogPanel::RequestDoubleWithValidation(
+			[this](double value) -> void { storage.protectDisabledDelay = value; },
+			validate, message, storage.protectDisabledDelay));
+	});
+	settings[PROTECT_DISABLED_DELAY].SetConditionFunc([this]() -> int {
+		return storage.protectDisabledDelay * 1000;
+	});
+	settings[PROTECT_DISABLED_DELAY].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.protectDisabledDelay = preset.storage.protectDisabledDelay;
+		return std::nullopt;
+	});
+
+	settings[PROTECT_DISABLED_HIT_CHANCE] = Setting::Unique("Chance to hit");
+	settings[PROTECT_DISABLED_HIT_CHANCE].SetDisplayFunc([this]() -> pair<string, bool> {
+		return make_pair(Format::Percentage(storage.protectDisabledHitChance, 2), ProtectDisabledShips());
+	});
+	settings[PROTECT_DISABLED_HIT_CHANCE].SetOnToggleFunc([this](UI *ui) -> void {
+		if(!ui)
+			return;
+		string message = "What percentage of the shots that hit a protected disabled ship should do damage? (0 to 100.)";
+		auto validate = [](double value) -> bool { return value >= 0. && value <= 100.; };
+		ui->Push(DialogPanel::RequestDoubleWithValidation(
+			[this](double value) -> void { storage.protectDisabledHitChance = value * .01; },
+			validate, message, storage.protectDisabledHitChance * 100.));
+	});
+	settings[PROTECT_DISABLED_HIT_CHANCE].SetConditionFunc([this]() -> int {
+		return storage.protectDisabledHitChance * 1000;
+	});
+	settings[PROTECT_DISABLED_HIT_CHANCE].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.protectDisabledHitChance = preset.storage.protectDisabledHitChance;
+		return std::nullopt;
+	});
+
+	settings[PROTECT_DISABLED_OWN_HIT_CHANCE] = Setting::Unique("Chance to hit (my ships)");
+	settings[PROTECT_DISABLED_OWN_HIT_CHANCE].SetDisplayFunc([this]() -> pair<string, bool> {
+		return make_pair(Format::Percentage(storage.protectDisabledOwnHitChance, 2), ProtectDisabledShips());
+	});
+	settings[PROTECT_DISABLED_OWN_HIT_CHANCE].SetOnToggleFunc([this](UI *ui) -> void {
+		if(!ui)
+			return;
+		string message = "What percentage of the shots that hit one of your own protected disabled ships "
+			"should do damage? (0 to 100.)";
+		auto validate = [](double value) -> bool { return value >= 0. && value <= 100.; };
+		ui->Push(DialogPanel::RequestDoubleWithValidation(
+			[this](double value) -> void { storage.protectDisabledOwnHitChance = value * .01; },
+			validate, message, storage.protectDisabledOwnHitChance * 100.));
+	});
+	settings[PROTECT_DISABLED_OWN_HIT_CHANCE].SetConditionFunc([this]() -> int {
+		return storage.protectDisabledOwnHitChance * 1000;
+	});
+	settings[PROTECT_DISABLED_OWN_HIT_CHANCE].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.protectDisabledOwnHitChance = preset.storage.protectDisabledOwnHitChance;
+		return std::nullopt;
+	});
+
+	settings[MONTHLY_CREW_PAY] = Setting::TrueFalse("Pay crew monthly");
+	settings[MONTHLY_CREW_PAY].SetOnToggleFunc([this](UI *) -> void {
+		storage.monthlyCrewPay = !storage.monthlyCrewPay;
+	});
+	settings[MONTHLY_CREW_PAY].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.monthlyCrewPay = preset.storage.monthlyCrewPay;
+		return storage.monthlyCrewPay;
+	});
+
+	settings[MONTHLY_CREW_PAY_AMOUNT] = Setting::Unique("Monthly pay per crew");
+	settings[MONTHLY_CREW_PAY_AMOUNT].SetDisplayFunc([this]() -> pair<string, bool> {
+		return make_pair(Format::Number(storage.monthlyCrewPayAmount), MonthlyCrewPay());
+	});
+	settings[MONTHLY_CREW_PAY_AMOUNT].SetOnToggleFunc([this](UI *ui) -> void {
+		if(!ui)
+			return;
+		string message = "How many credits should each crew member be paid per month? (Whole number, 0 or more.)";
+		auto validate = [](int value) -> bool { return value >= 0; };
+		ui->Push(DialogPanel::RequestIntegerWithValidation(
+			[this](int value) -> void { storage.monthlyCrewPayAmount = value; },
+			validate, message, storage.monthlyCrewPayAmount));
+	});
+	settings[MONTHLY_CREW_PAY_AMOUNT].SetConditionFunc([this]() -> int {
+		return storage.monthlyCrewPayAmount;
+	});
+	settings[MONTHLY_CREW_PAY_AMOUNT].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.monthlyCrewPayAmount = preset.storage.monthlyCrewPayAmount;
+		return std::nullopt;
+	});
+
 	settings[TAKE_OFF_PROTECTION] = Setting::List("Take off protection", {"off", "loose", "strict"});
 	settings[TAKE_OFF_PROTECTION].SetOnToggleFunc([this](UI *) -> void {
 		storage.takeOffProtection = static_cast<TakeOffProtection>(settings[TAKE_OFF_PROTECTION].Index());
@@ -1340,6 +1449,18 @@ void Gamerules::Load(const DataNode &node)
 		}
 		else if(key == TAKE_OFF_PROTECTION_DURATION)
 			storage.takeOffProtectionDuration = max<int>(0, child.Value(1));
+		else if(key == PROTECT_DISABLED)
+			storage.protectDisabled = child.BoolValue(1);
+		else if(key == PROTECT_DISABLED_DELAY)
+			storage.protectDisabledDelay = max(0., child.Value(1));
+		else if(key == PROTECT_DISABLED_HIT_CHANCE)
+			storage.protectDisabledHitChance = clamp(child.Value(1), 0., 1.);
+		else if(key == PROTECT_DISABLED_OWN_HIT_CHANCE)
+			storage.protectDisabledOwnHitChance = clamp(child.Value(1), 0., 1.);
+		else if(key == MONTHLY_CREW_PAY)
+			storage.monthlyCrewPay = child.BoolValue(1);
+		else if(key == MONTHLY_CREW_PAY_AMOUNT)
+			storage.monthlyCrewPayAmount = max<int>(0, child.Value(1));
 		else
 			storage.miscRules[key] = child.IsNumber(1) ? child.Value(1) : child.BoolValue(1);
 	}
@@ -1511,6 +1632,18 @@ void Gamerules::Save(DataWriter &out, const Gamerules &preset) const
 			out.Write(FRIENDLY_FIRE_CARRIER_EXCEPTION, storage.friendlyFireCarrierException ? 1 : 0);
 		if(storage.friendlyFireDamageMultiplier != preset.storage.friendlyFireDamageMultiplier)
 			out.Write(FRIENDLY_FIRE_DMG_MULT, storage.friendlyFireDamageMultiplier);
+		if(storage.protectDisabled != preset.storage.protectDisabled)
+			out.Write(PROTECT_DISABLED, storage.protectDisabled ? 1 : 0);
+		if(storage.protectDisabledDelay != preset.storage.protectDisabledDelay)
+			out.Write(PROTECT_DISABLED_DELAY, storage.protectDisabledDelay);
+		if(storage.protectDisabledHitChance != preset.storage.protectDisabledHitChance)
+			out.Write(PROTECT_DISABLED_HIT_CHANCE, storage.protectDisabledHitChance);
+		if(storage.protectDisabledOwnHitChance != preset.storage.protectDisabledOwnHitChance)
+			out.Write(PROTECT_DISABLED_OWN_HIT_CHANCE, storage.protectDisabledOwnHitChance);
+		if(storage.monthlyCrewPay != preset.storage.monthlyCrewPay)
+			out.Write(MONTHLY_CREW_PAY, storage.monthlyCrewPay ? 1 : 0);
+		if(storage.monthlyCrewPayAmount != preset.storage.monthlyCrewPayAmount)
+			out.Write(MONTHLY_CREW_PAY_AMOUNT, storage.monthlyCrewPayAmount);
 		if(storage.takeOffProtection != preset.storage.takeOffProtection)
 		{
 			if(storage.takeOffProtection == TakeOffProtection::OFF)
@@ -2027,6 +2160,41 @@ int Gamerules::TakeOffProtectionDuration() const
 
 
 
+bool Gamerules::ProtectDisabledShips() const
+{
+	return storage.protectDisabled;
+}
+
+
+
+double Gamerules::ProtectDisabledDelay() const
+{
+	return storage.protectDisabledDelay;
+}
+
+
+
+double Gamerules::ProtectDisabledHitChance(bool isYours) const
+{
+	return isYours ? storage.protectDisabledOwnHitChance : storage.protectDisabledHitChance;
+}
+
+
+
+bool Gamerules::MonthlyCrewPay() const
+{
+	return storage.monthlyCrewPay;
+}
+
+
+
+int Gamerules::MonthlyCrewPayAmount() const
+{
+	return storage.monthlyCrewPayAmount;
+}
+
+
+
 bool Gamerules::operator==(const Gamerules &other) const
 {
 	return name == other.name && storage == other.storage;
@@ -2044,6 +2212,8 @@ void Gamerules::SyncSettings()
 	settings[SINGLE_SAVE_FILE].SetIndex(SingleSaveFile());
 	settings[RESTRICTED_SAVE_LOADING].SetIndex(RestrictedSaveLoading());
 	settings[LOCK_ON_CAPTURE].SetIndex(LockOnCapture());
+	settings[PROTECT_DISABLED].SetIndex(ProtectDisabledShips());
+	settings[MONTHLY_CREW_PAY].SetIndex(MonthlyCrewPay());
 	settings[FRIENDLY_FIRE_CARRIER_EXCEPTION].SetIndex(FriendlyFireCarrierException());
 	settings[CROSSFIRE_DISABLED_ONLY].SetIndex(CrossfireDisabledOnly(false));
 	settings[CROSSFIRE_DISABLED_ONLY_CARRIED].SetIndex(CrossfireDisabledOnly(true));

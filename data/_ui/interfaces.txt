@@ -2186,6 +2186,13 @@ interface "boarding"
 		center -235 115
 		dimensions 70 30
 	
+	active if "can jettison"
+	sprite "ui/dialog cancel"
+		center -235 160
+	button j "_Jettison"
+		center -235 160
+		dimensions 80 40
+	
 	active if "can exit"
 	button d "_Done"
 		center -155 115
@@ -2218,10 +2225,17 @@ interface "hiring"
 		center 110 85
 		color "bright"
 		align right
+	visible if "!monthly pay"
 	label "salary"
 		center 230 85
 		color "bright"
 		align right
+	visible if "monthly pay"
+	label "monthly pay"
+		center 230 85
+		color "bright"
+		align right
+	visible
 	
 	fill
 		center 0 95

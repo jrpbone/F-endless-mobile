@@ -210,12 +210,15 @@ private:
 
 	class EntityCollision {
 	public:
-		explicit EntityCollision(const DamageProfile &damage, const Government *gov = nullptr, bool provokable = true)
-			: damage(damage), gov(gov), provokable(provokable) {}
+		explicit EntityCollision(const DamageProfile &damage, const Government *gov = nullptr, bool provokable = true,
+			bool isAccident = false)
+			: damage(damage), gov(gov), provokable(provokable), isAccident(isAccident) {}
 
 		DamageProfile damage;
 		const Government *gov;
 		bool provokable;
+		// The player hit a disabled ship without targeting it.
+		bool isAccident;
 	};
 
 

@@ -43,7 +43,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
-	constexpr int GAMERULES_PAGE_COUNT = 2;
+	constexpr int GAMERULES_PAGE_COUNT = 3;
 }
 
 
@@ -408,6 +408,16 @@ void GamerulesPanel::DrawGamerules()
 		"Miscellaneous",
 		Gamerules::LOCK_GAMERULES,
 		Gamerules::UNIVERSAL_AMMO_RESTOCKING,
+		"\n",
+		"Disabled Ship Settings",
+		Gamerules::PROTECT_DISABLED,
+		Gamerules::PROTECT_DISABLED_DELAY,
+		Gamerules::PROTECT_DISABLED_HIT_CHANCE,
+		Gamerules::PROTECT_DISABLED_OWN_HIT_CHANCE,
+		"\t",
+		"Crew Pay Settings",
+		Gamerules::MONTHLY_CREW_PAY,
+		Gamerules::MONTHLY_CREW_PAY_AMOUNT,
 	};
 
 	bool isCategory = true;

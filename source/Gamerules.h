@@ -156,6 +156,12 @@ public:
 	static const std::string FRIENDLY_FIRE_DMG_MULT;
 	static const std::string TAKE_OFF_PROTECTION;
 	static const std::string TAKE_OFF_PROTECTION_DURATION;
+	static const std::string PROTECT_DISABLED;
+	static const std::string PROTECT_DISABLED_DELAY;
+	static const std::string PROTECT_DISABLED_HIT_CHANCE;
+	static const std::string PROTECT_DISABLED_OWN_HIT_CHANCE;
+	static const std::string MONTHLY_CREW_PAY;
+	static const std::string MONTHLY_CREW_PAY_AMOUNT;
 
 
 public:
@@ -245,6 +251,16 @@ public:
 	double FriendlyFireDamageMultiplier() const;
 	Gamerules::TakeOffProtection GetTakeOffProtection() const;
 	int TakeOffProtectionDuration() const;
+	// Whether ships that have been disabled for a while are hard to hit, and how
+	// many seconds it takes until they are.
+	bool ProtectDisabledShips() const;
+	double ProtectDisabledDelay() const;
+	// The chance that a shot does damage to a protected ship. The player's own
+	// ships use a separate value.
+	double ProtectDisabledHitChance(bool isYours) const;
+	// Whether crew are paid once per month instead of daily, and how much.
+	bool MonthlyCrewPay() const;
+	int MonthlyCrewPayAmount() const;
 
 	bool operator==(const Gamerules &other) const;
 
@@ -322,6 +338,12 @@ private:
 		double friendlyFireDamageMultiplier = 1.;
 		TakeOffProtection takeOffProtection = TakeOffProtection::LOOSE;
 		int takeOffProtectionDuration = 180;
+		bool protectDisabled = true;
+		double protectDisabledDelay = 2.5;
+		double protectDisabledHitChance = .3333;
+		double protectDisabledOwnHitChance = .3333;
+		bool monthlyCrewPay = true;
+		int monthlyCrewPayAmount = 1000;
 
 		// Miscellaneous rules that are only used by the game data and not by the engine.
 		std::map<std::string, int> miscRules;

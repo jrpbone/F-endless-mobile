@@ -21,8 +21,8 @@ using namespace std;
 
 
 
-ShipEvent::ShipEvent(const Government *actor, const shared_ptr<Ship> &target, int type)
-	: actorGovernment(actor), target(target), type(type)
+ShipEvent::ShipEvent(const Government *actor, const shared_ptr<Ship> &target, int type, bool isAccident)
+	: actorGovernment(actor), target(target), type(type), isAccident(isAccident)
 {
 	if(target)
 		targetGovernment = target->GetGovernment();
@@ -72,4 +72,11 @@ const Government *ShipEvent::TargetGovernment() const
 int ShipEvent::Type() const
 {
 	return type;
+}
+
+
+
+bool ShipEvent::IsAccident() const
+{
+	return isAccident;
 }

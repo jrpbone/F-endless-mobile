@@ -353,6 +353,11 @@ public:
 	bool IsOverheated() const;
 	bool IsIonized() const;
 	virtual bool IsDisabled() const override;
+	// Check if this ship has been disabled for long enough that the gamerules make
+	// it hard to damage.
+	bool IsProtected() const;
+	// Ships that a mission requires the player to destroy are never protected.
+	void SetMustBeDestroyed();
 	bool IsBoarding() const;
 	bool IsLanding() const;
 	bool IsFleeing() const;
@@ -841,6 +846,9 @@ private:
 	// this becomes a positive value and is decremented each frame until reaching
 	// 0 and triggering the self destruct.
 	int selfDestructCounter = 0;
+	// How many frames this ship has been disabled for (other than by overheating).
+	int disabledFrames = 0;
+	bool mustBeDestroyed = false;
 	// Number of frames the damage overlay should be displayed, if any.
 	int damageOverlayTimer = 0;
 	// Acceleration can be created by engines, firing weapons, or weapon impacts.

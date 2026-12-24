@@ -602,6 +602,18 @@ void Projectile::SetPhases(const Ship *ship)
 
 
 
+// Decide if this projectile damages a protected (disabled) ship. The decision is only
+// made once per ship, so slow projectiles do not get more chances to hit.
+bool Projectile::RollProtectedHit(const Ship *ship, double chance)
+{
+	for(const auto &[other, isHit] : protectedHits)
+		if(other == ship)
+			return isHit;
+	return protectedHits.emplace_back(ship, Random::Real() < chance).second;
+}
+
+
+
 bool Projectile::ShouldExplode() const
 {
 	return isShipExplosion || (weapon->IsFused() && lifetime == 1);

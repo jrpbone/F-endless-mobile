@@ -794,7 +794,7 @@ void AI::UpdateEvents(const list<ShipEvent> &events)
 		if(actorGovernment)
 		{
 			governmentActions[actorGovernment][target] |= event.Type();
-			if(actorGovernment->IsPlayer() && event.TargetGovernment())
+			if(actorGovernment->IsPlayer() && event.TargetGovernment() && !event.IsAccident())
 			{
 				int &bitmap = playerActions[target];
 				int newActions = event.Type() - (event.Type() & bitmap);

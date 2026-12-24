@@ -3016,6 +3016,28 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 	const Government *gov = projectile.GetGovernment();
 	const Weapon &weapon = projectile.GetWeapon();
 
+	// Ships that have been disabled for a while are protected: only some of the
+	// shots do damage. The exception is a ship that the player is targeting.
+	const Gamerules &rules = GameData::GetGamerules();
+	const bool isPlayerShot = gov && gov->IsPlayer();
+	const Ship *flagship = player.Flagship();
+	auto IsPlayerTarget = [&](const Ship &ship) -> bool
+	{
+		return isPlayerShot && flagship && (flagship->GetTargetShip().get() == &ship
+			|| (shooter == flagship && projectile.Target() == &ship));
+	};
+	auto CanDamage = [&](const Ship &ship) -> bool
+	{
+		if(isPlayerShot && ship.IsYours() && rules.ProtectDisabledShips())
+			return false;
+		return !ship.IsProtected() || IsPlayerTarget(ship)
+			|| projectile.RollProtectedHit(&ship, rules.ProtectDisabledHitChance(ship.IsYours()));
+	};
+	auto IsAccident = [&](const Ship &ship) -> bool
+	{
+		return isPlayerShot && rules.ProtectDisabledShips() && ship.IsDisabled() && !IsPlayerTarget(ship);
+	};
+
 	if(projectile.ShouldExplode())
 		collisions.emplace_back(nullptr, CollisionType::EXPLOSION, 0.);
 	else if(weapon.IsPhasing() && projectile.Target())
@@ -3050,6 +3072,8 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 				if(body == projectile.Target() || ((!gov || gov->IsEnemy(body->GetGovernment()))
 					&& !ship->IsCloaked() && HitHelper::IsValid(*ship, shooter, &weapon)))
 				{
+					if(!CanDamage(*ship))
+						continue;
 					collisions.emplace_back(nullptr, CollisionType::EXPLOSION, 0.);
 					break;
 				}
@@ -3093,6 +3117,10 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 		if(shipHit && shipHit->Phases(projectile))
 			continue;
 
+		// Shots that would do no damage to a protected ship fly past it.
+		if(shipHit && !CanDamage(*shipHit))
+			continue;
+
 		// Safe weapons are immune to friendly fire.
 		if(alliedGov && isSafe && !targetedHit)
 			continue;
@@ -3121,17 +3149,18 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 				bool directHit = (ship == hit);
 				bool isAllied = gov && !gov->IsEnemy(ship->GetGovernment());
 				// Phasing cloaked ship will have a chance to ignore the effects of the explosion.
-				if((isSafe && !targeted && isAllied) || ship->Phases(projectile))
+				if((isSafe && !targeted && isAllied) || ship->Phases(projectile) || !CanDamage(*ship))
 					continue;
 
 				Projectile::ImpactInfo useImpact = impact;
 				// A non-targeted direct hit on a friendly government can only occur if friendly fire is active.
 				// Scale the impact damage by the friendly fire damage multiplier.
-				if(isAllied && !targeted && directHit)
+				if(isAllied && !targeted && directHit && !ship->IsProtected())
 					useImpact.scaling *= GameData::GetGamerules().FriendlyFireDamageMultiplier();
 
 				// Only directly targeted ships get provoked by blast weapons.
-				entityCollisions[ship].emplace_back(DamageProfile(*ship, useImpact, ship == hit), gov, targeted);
+				entityCollisions[ship].emplace_back(DamageProfile(*ship, useImpact, ship == hit), gov, targeted,
+					IsAccident(*ship));
 			}
 			blastCollisions.clear();
 			asteroids.MinablesCollisionsCircle(hitPos, blastRadius, blastCollisions);
@@ -3148,11 +3177,11 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 				Projectile::ImpactInfo useImpact = impact;
 				// A non-targeted direct hit on a friendly government can only occur if friendly fire is active.
 				// Scale the impact damage by the friendly fire damage multiplier.
-				if(alliedGov && !targetedHit)
+				if(alliedGov && !targetedHit && !shipHit->IsProtected())
 					useImpact.scaling *= GameData::GetGamerules().FriendlyFireDamageMultiplier();
 
 				auto ship = shipHit.get();
-				entityCollisions[ship].emplace_back(DamageProfile(*ship, useImpact), gov);
+				entityCollisions[ship].emplace_back(DamageProfile(*ship, useImpact), gov, true, IsAccident(*ship));
 			}
 			else if(collisionType == CollisionType::MINABLE)
 			{
@@ -3161,7 +3190,7 @@ void Engine::FindCollisions(Projectile &projectile, map<Entity *, vector<EntityC
 			}
 		}
 
-		if(shipHit && gov)
+		if(shipHit && gov && !IsAccident(*shipHit))
 			DoGrudge(shipHit, gov);
 		if(projectile.IsDead())
 			break;
@@ -3217,12 +3246,12 @@ void Engine::DoCollisions(map<Entity *, vector<EntityCollision>> &entityCollisio
 				break;
 		}
 
-		for(const auto &[damage, gov, provokable] : collisions)
+		for(const auto &[damage, gov, provokable, isAccident] : collisions)
 		{
 			DamageDealt damageDealt = damage.CalculateDamage();
-			int eventType = entity->TakeDamage(visuals, damageDealt, provokable ? gov : nullptr);
+			int eventType = entity->TakeDamage(visuals, damageDealt, provokable && !isAccident ? gov : nullptr);
 			if(eventType && shipHit)
-				eventQueue.emplace_back(gov, shipHit, eventType);
+				eventQueue.emplace_back(gov, shipHit, eventType, isAccident);
 		}
 	}
 }

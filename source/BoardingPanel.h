@@ -129,6 +129,13 @@ private:
 
 	void AddMessage(const std::string &message);
 
+	// Check if there is anything in your cargo hold that can be jettisoned.
+	bool CanJettison() const;
+	// Show a list of your cargo to choose what to jettison.
+	void ShowCargo();
+	bool SelectCargo(const std::string &item);
+	void Jettison(int count);
+
 
 private:
 	PlayerInfo &player;
@@ -138,6 +145,10 @@ private:
 	// List of items you can plunder.
 	std::vector<Plunder> plunder;
 	int selected = 0;
+	// Items in the list of your own cargo that can be jettisoned.
+	std::vector<Plunder> ownCargo;
+	std::vector<std::string> ownCargoNames;
+	int selectedCargo = -1;
 	ScrollVar<double> scroll;
 	ScrollBar scrollBar;
 	Tooltip tooltip;

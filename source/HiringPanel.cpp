@@ -16,7 +16,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "HiringPanel.h"
 
 #include "Command.h"
+#include "text/Format.h"
 #include "GameData.h"
+#include "Gamerules.h"
 #include "Information.h"
 #include "Interface.h"
 #include "PlayerInfo.h"
@@ -86,11 +88,12 @@ void HiringPanel::Draw()
 	info.SetString("fleet unused", to_string(fleetUnused));
 	info.SetString("passengers", to_string(passengers));
 
-	static constexpr int DAILY_SALARY = 100;
-	int salary = DAILY_SALARY * (fleetRequired - (flagship ? 1 : 0));
-	int extraSalary = DAILY_SALARY * flagshipExtra;
-	info.SetString("salary required", to_string(salary));
-	info.SetString("salary extra", to_string(extraSalary));
+	const Gamerules &rules = GameData::GetGamerules();
+	if(rules.MonthlyCrewPay())
+		info.SetCondition("monthly pay");
+	const int64_t salary = rules.MonthlyCrewPay() ? rules.MonthlyCrewPayAmount() : 100;
+	info.SetString("salary required", Format::Number(salary * (fleetRequired - (flagship ? 1 : 0))));
+	info.SetString("salary extra", Format::Number(salary * flagshipExtra));
 
 	int modifier = Modifier();
 	if(modifier > 1)

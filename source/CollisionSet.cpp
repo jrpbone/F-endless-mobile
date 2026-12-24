@@ -398,6 +398,12 @@ bool CollisionSet::ValidCollision(const Body *hit, const weak_ptr<const Ship> &p
 	if(hit == target || pGov->IsEnemy(govHit))
 		return true;
 
+	// Ships that have been disabled for a while can be hit by stray shots from
+	// anyone. The caller decides whether a shot does any damage.
+	const Ship *hitShip = static_cast<const Ship *>(hit);
+	if(hitShip->IsProtected())
+		return !hitShip->IsYours() || !pGov->IsPlayer();
+
 	// At this point, this collision can only be against a friendly ship.
 	// Bail out if friendly fire is inactive.
 	const Gamerules &rules = GameData::GetGamerules();

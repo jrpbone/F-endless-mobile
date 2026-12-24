@@ -72,7 +72,7 @@ public:
 
 
 public:
-	ShipEvent(const Government *actor, const std::shared_ptr<Ship> &target, int type);
+	ShipEvent(const Government *actor, const std::shared_ptr<Ship> &target, int type, bool isAccident = false);
 	ShipEvent(const std::shared_ptr<Ship> &actor, const std::shared_ptr<Ship> &target, int type);
 
 	const std::shared_ptr<Ship> &Actor() const;
@@ -80,6 +80,9 @@ public:
 	const std::shared_ptr<Ship> &Target() const;
 	const Government *TargetGovernment() const;
 	int Type() const;
+	// Whether the player did this by accident, by hitting a disabled ship that was not targeted.
+	// Accidents do not affect the player's reputation.
+	bool IsAccident() const;
 
 
 private:
@@ -88,4 +91,5 @@ private:
 	std::shared_ptr<Ship> target;
 	const Government *targetGovernment = nullptr;
 	int type;
+	bool isAccident = false;
 };

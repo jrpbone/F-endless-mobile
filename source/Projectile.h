@@ -22,6 +22,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 class Collision;
@@ -114,6 +115,10 @@ public:
 	bool Phases(const Ship &ship) const;
 	void SetPhases(const Ship *ship);
 
+	// Decide if this projectile damages a protected (disabled) ship. The decision is only
+	// made once per ship, so slow projectiles do not get more chances to hit.
+	bool RollProtectedHit(const Ship *ship, double chance);
+
 
 private:
 	// Determine if this projectile should entirely break its lock on the current target.
@@ -153,4 +158,6 @@ private:
 	// This is safe to keep even if the ships die, because we don't actually call the ship,
 	// we just compare this pointer to other ship pointers.
 	const Ship *phasedShip = nullptr;
+	// The same is true for these. Each ship is stored with whether it will be hit.
+	std::vector<std::pair<const Ship *, bool>> protectedHits;
 };

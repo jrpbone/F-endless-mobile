@@ -1110,6 +1110,24 @@ Account &PlayerInfo::Accounts()
 // Calculate how much the player pays in daily salaries.
 int64_t PlayerInfo::Salaries() const
 {
+	const Gamerules &rules = GameData::GetGamerules();
+	if(!rules.MonthlyCrewPay())
+		return 100 * PaidCrew();
+
+	// A month's pay is divided over its days so that it adds up to exactly the
+	// monthly amount. The day that is being paid for is the one that just ended.
+	const Date day = date + -1;
+	const Date monthStart(1, day.Month(), day.Year());
+	const int64_t monthDays = 32 - (monthStart + 31).Day();
+	const int64_t monthly = PaidCrew() * rules.MonthlyCrewPayAmount();
+	return monthly * day.Day() / monthDays - monthly * (day.Day() - 1) / monthDays;
+}
+
+
+
+// Get how many crew members are paid, which is everyone except for the player.
+int64_t PlayerInfo::PaidCrew() const
+{
 	// Don't count extra crew on anything but the flagship.
 	int64_t crew = 0;
 	const Ship *flagship = Flagship();
@@ -1120,11 +1138,24 @@ int64_t PlayerInfo::Salaries() const
 	for(const shared_ptr<Ship> &ship : ships)
 		if(!ship->IsParked() && !ship->IsDestroyed())
 			crew += ship->RequiredCrew();
-	if(!crew)
-		return 0;
+	return max<int64_t>(0, crew - 1);
+}
 
-	// Every crew member except the player receives 100 credits per day.
-	return 100 * (crew - 1);
+
+
+// Some of your crew members have died, so they will not be paid for this month.
+void PlayerInfo::LoseCrewPay(int64_t lostCrew)
+{
+	accounts.ForfeitCrewPay(lostCrew, PaidCrew() + lostCrew);
+}
+
+
+
+// Get the number of days until crew are paid, if they are paid monthly.
+int PlayerInfo::DaysUntilPayday() const
+{
+	const Date later = Date(1, date.Month(), date.Year()) + 31;
+	return later + (1 - later.Day()) - date;
 }
 
 
@@ -1764,6 +1795,8 @@ void PlayerInfo::Land(UI &ui)
 		travelDestination = nullptr;
 
 	// Remove any ships that have been destroyed or captured.
+	LosePayOfDestroyedShips();
+	unpaidShips.clear();
 	map<string, int> lostCargo;
 	vector<shared_ptr<Ship>>::iterator it = ships.begin();
 	while(it != ships.end())
@@ -5738,6 +5771,18 @@ bool PlayerInfo::CanBeSaved() const
 
 
 // Handle the daily salaries and payments.
+void PlayerInfo::LosePayOfDestroyedShips()
+{
+	int64_t lostCrew = 0;
+	for(const shared_ptr<Ship> &ship : ships)
+		if(ship->IsDestroyed() && !ship->IsParked() && unpaidShips.insert(ship.get()).second)
+			lostCrew += ship->RequiredCrew();
+	if(lostCrew)
+		LoseCrewPay(lostCrew);
+}
+
+
+
 void PlayerInfo::DoAccounting()
 {
 	// Check what salaries and tribute the player receives.
@@ -5819,9 +5864,35 @@ void PlayerInfo::DoAccounting()
 
 	// Have the player pay salaries, mortgages, etc. and print a message that
 	// summarizes the payments that were made.
-	string message = accounts.Step(assets, Salaries(), balance.maintenanceCosts);
+	// If crew are paid monthly, their salaries add up until the first day of the month.
+	LosePayOfDestroyedShips();
+	int64_t salaries = Salaries();
+	const bool isMonthly = GameData::GetGamerules().MonthlyCrewPay();
+	if(isMonthly)
+	{
+		accounts.AccrueCrewPay(salaries);
+		salaries = 0;
+	}
+	if(!isMonthly || date.Day() == 1)
+		salaries += accounts.CollectCrewPay();
+
+	string message = accounts.Step(assets, salaries, balance.maintenanceCosts);
 	if(!message.empty())
 		Messages::Add({message, GameData::MessageCategories().Get("force log")});
+
+	// Give the player some time to prepare for payday.
+	static constexpr int REMINDER_DAYS = 3;
+	if(isMonthly && DaysUntilPayday() == REMINDER_DAYS)
+	{
+		int64_t total = accounts.CrewPayAccrued() + REMINDER_DAYS * Salaries();
+		if(total)
+		{
+			bool canPay = accounts.Credits() >= total;
+			Messages::Add({"Your crew will be paid in " + to_string(REMINDER_DAYS) + " days. This will cost about "
+				+ Format::CreditString(total) + (canPay ? "." : ", which is more than you have."),
+				GameData::MessageCategories().Get(canPay ? "force log" : "high")});
+		}
+	}
 }
 
 

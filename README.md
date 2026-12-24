@@ -22,6 +22,9 @@ Endless Sky is a 2D space trading and combat game. Start with a small ship, then
 - **Easier wheels.** A short drag is enough to choose, and the fleet and menu wheels can also be tapped open.
 - **Planet display.** The target circle shows the planet you are landing on, until you target a ship.
 - **Your own formation.** Give each escort a place around your ship. Assigned escorts hold it, even in combat, and the whole formation moves at a speed the slowest ship can keep.
+- **Protected wrecks.** A few seconds after a ship is disabled, most stray shots miss it, so you have time to board it.
+- **Jettison while boarding.** Drop cargo from the boarding screen to make space for loot.
+- **Monthly crew pay.** Salaries add up daily and are paid on the first day of the month.
 
 ## Controls
 
@@ -72,6 +75,26 @@ Your ship is the center, and the formation turns with it. Escorts without a plac
 The ship wheel has talk to ship, board, target asteroid, fast-forward, stop, message log, player info and talk to planet. Actions you can't use right now are dimmed.
 
 If the joystick is missing, turn on **Onscreen Joystick** in Preferences.
+
+### Disabled ships
+
+A ship that has been disabled for 2.5 seconds becomes protected. After that:
+
+- Each shot that reaches it has a 33.33% chance to do damage, no matter who fired it. The rest fly past.
+- A ship you are targeting always takes your full damage. If it is friendly, you lose reputation as usual.
+- Hitting a disabled ship by accident never costs you reputation.
+- You and your escorts cannot damage your own ships. Your disabled ships have their own hit chance.
+- Ships that a mission wants you to destroy are not protected.
+
+### Jettisoning cargo while boarding
+
+Tap **Jettison** on the boarding screen, choose an item, then enter how much to drop. Tapping **Take** without enough space offers the same list. Mission cargo is not listed.
+
+### Crew pay
+
+Each crew member earns 1,000 credits per month, collected on the first day of the month. The bank shows what they have earned so far, and you get a reminder three days before. Crew who die before payday are not paid.
+
+You can change all of these numbers, or turn the features off, on the third page of **Gamerules**. That button is on the main menu, but it is hidden for pilots whose gamerules are locked, which is the default.
 
 ## Install
 
