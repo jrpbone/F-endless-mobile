@@ -78,7 +78,12 @@ namespace {
 	};
 }
 
-static const unsigned int LONG_CLICK_DURATION = 500; // milliseconds
+namespace {
+	// How long to press a ship to start selecting multiple ships, in milliseconds.
+	constexpr Uint32 HOLD_TIME = 450;
+	// A finger is never perfectly still, so only treat a longer movement as a drag.
+	constexpr double DRAG_DISTANCE = 15.;
+}
 
 ShopPanel::ShopPanel(PlayerInfo &player, bool isOutfitter)
 	: player(player), day(player.GetDate().DaysSinceEpoch()),
@@ -135,6 +140,14 @@ ShopPanel::ShopPanel(PlayerInfo &player, bool isOutfitter)
 void ShopPanel::Step()
 {
 	++step;
+
+	// Holding a ship has an effect before it is released, so the player can see it.
+	if(pressedShip && !isDraggingShip && SDL_GetTicks() - pressTime >= HOLD_TIME)
+	{
+		HoldShip(pressedShip);
+		pressedShip = nullptr;
+	}
+
 	loadingCircle.Step();
 	if(!checkedHelp && GetUI().IsTop(this) && player.Ships().size() > 1)
 	{
@@ -720,7 +733,9 @@ bool ShopPanel::ControllerButtonDown(SDL_GameControllerButton button)
 			// Act like a long click
 			const Point& p = GamepadCursor::Position();
 			bool ret = Click(p.X(), p.Y(), MouseButton::LEFT, 1);
-			lastShipClickTime = SDL_GetTicks() - LONG_CLICK_DURATION - 1;
+			if(pressedShip)
+				HoldShip(pressedShip);
+			pressedShip = nullptr;
 			Release(p.X(), p.Y(), MouseButton::LEFT);
 			return ret;
 		}
@@ -728,7 +743,11 @@ bool ShopPanel::ControllerButtonDown(SDL_GameControllerButton button)
 		{
 			// Act like a double click
 			const Point& p = GamepadCursor::Position();
-			return Click(p.X(), p.Y(), MouseButton::LEFT, 2);
+			Click(p.X(), p.Y(), MouseButton::LEFT, 1);
+			Release(p.X(), p.Y(), MouseButton::LEFT);
+			bool ret = Click(p.X(), p.Y(), MouseButton::LEFT, 2);
+			Release(p.X(), p.Y(), MouseButton::LEFT);
+			return ret;
 		}
 		else if(button == SDL_CONTROLLER_BUTTON_Y)
 		{
@@ -740,7 +759,7 @@ bool ShopPanel::ControllerButtonDown(SDL_GameControllerButton button)
 				if(zone.Center().X() == p.X() && zone.Center().Y() == p.Y())
 				{
 					Click(p.X(), p.Y(), MouseButton::LEFT, 1);
-					return Drag(10, -10);
+					return Drag(15, -15);
 				}
 			}
 		}
@@ -753,6 +772,7 @@ bool ShopPanel::ControllerButtonDown(SDL_GameControllerButton button)
 bool ShopPanel::Click(int x, int y, MouseButton button, int clicks)
 {
 	dragShip = nullptr;
+	pressedShip = nullptr;
 	auto ScrollbarClick = [x, y, button, clicks](ScrollBar &scrollbar, ScrollVar<double> &scroll)
 	{
 		return ScrollbarMaybeUpdate([x, y, button, clicks](ScrollBar &bar)
@@ -826,14 +846,25 @@ bool ShopPanel::Click(int x, int y, MouseButton button, int clicks)
 	for(const ClickZone<const Ship *> &zone : shipZones)
 		if(zone.Contains(clickPoint))
 		{
-			lastShipClickTime = SDL_GetTicks();
 			const Ship *clickedShip = zone.Value();
 			for(const shared_ptr<Ship> &ship : player.Ships())
 				if(ship.get() == clickedShip)
 				{
 					dragShip = ship.get();
 					dragPoint.Set(x, y);
-					SideSelect(dragShip, clicks);
+					pressPoint = dragPoint;
+					// With a modifier key, or if this is the second tap on the same
+					// ship, the selection changes immediately. Otherwise, wait to see
+					// if the ship is tapped, held, or dragged.
+					if(SDL_GetModState() & (KMOD_SHIFT | KMOD_CTRL | KMOD_GUI))
+						SideSelect(dragShip, clicks);
+					else if(clicks > 1 && !isMultiSelecting && lastTappedShip == dragShip)
+						SideSelect(dragShip, clicks);
+					else
+					{
+						pressedShip = dragShip;
+						pressTime = SDL_GetTicks();
+					}
 					break;
 				}
 
@@ -878,8 +909,11 @@ bool ShopPanel::Drag(double dx, double dy)
 {
 	if(dragShip)
 	{
-		isDraggingShip = true;
 		dragPoint += Point(dx, dy);
+		if(!isDraggingShip && dragPoint.Distance(pressPoint) < DRAG_DISTANCE)
+			return true;
+		isDraggingShip = true;
+		pressedShip = nullptr;
 		for(const ClickZone<const Ship *> &zone : shipZones)
 			if(zone.Contains(dragPoint))
 				if(zone.Value() != dragShip)
@@ -922,50 +956,18 @@ bool ShopPanel::Release(int x, int y, MouseButton button)
 {
 	if(button != MouseButton::LEFT)
 		return false;
-	if (isDraggingShip)
-	{
-		dragShip = nullptr;
-		isDraggingShip = false;
-	}
-	else if (lastShipClickTime != static_cast<unsigned int>(-1))
-	{
-		// what ship did we unclick on?
-		for(auto &zone : shipZones)
-		{
-			if(zone.Contains(Point(x, y)) && zone.Value() == playerShip)
+	// If the finger was moved off the ship before letting go, nothing is selected.
+	if(pressedShip && !isDraggingShip)
+		for(const ClickZone<const Ship *> &zone : shipZones)
+			if(zone.Contains(Point(x, y)) && zone.Value() == pressedShip)
 			{
-				if (SDL_GetTicks() - lastShipClickTime < LONG_CLICK_DURATION)
-				{
-					// normal click. Remove everything but the current ship
-					if (playerShip)
-					{
-						playerShips.clear();
-						playerShips.insert(playerShip);
-					}
-				}
-				else
-				{
-					// long click. if the ship was already there, remove it
-					if (shipToRemoveIfLongClick)
-					{
-						playerShips.erase(shipToRemoveIfLongClick);
-						if (shipToRemoveIfLongClick == playerShip)
-						{
-							if (!playerShips.empty())
-								playerShip = *playerShips.begin();
-							else
-							{
-								playerShip = nullptr;
-							}
-						}
-					}
-				}
+				TapShip(pressedShip);
 				break;
 			}
-		}
-	}
-	lastShipClickTime = -1;
-	shipToRemoveIfLongClick = nullptr;
+
+	pressedShip = nullptr;
+	dragShip = nullptr;
+	isDraggingShip = false;
 	return true;
 }
 
@@ -1074,9 +1076,9 @@ void ShopPanel::DrawShipsSidebar()
 		*GameData::Colors().Get("shop side panel background"));
 
 	// Draw this string, centered in the side panel:
-	static const string YOURS = "Your Ships:";
+	const string label = isMultiSelecting ? "Selected: " + to_string(playerShips.size()) : "Your Ships:";
 	Point yoursPoint(Screen::Right() - SIDEBAR_WIDTH, Screen::Top() + 10 - sidebarScroll.AnimatedValue());
-	font.Draw({YOURS, {SIDEBAR_WIDTH, Alignment::CENTER}}, yoursPoint, bright);
+	font.Draw({label, {SIDEBAR_WIDTH, Alignment::CENTER}}, yoursPoint, bright);
 
 	// Start below the "Your Ships" label, and draw them.
 	Point point(
@@ -1127,7 +1129,9 @@ void ShopPanel::DrawShipsSidebar()
 
 		shipZones.emplace_back(point, Point(ICON_TILE/2.0, ICON_TILE/2.0), ship.get());
 
-		if(hoverPoint.Y() < Screen::Bottom() - ButtonPanelHeight() && shipZones.back().Contains(hoverPoint))
+		// Tooltips would cover the other icons while the player is choosing ships.
+		if(!isMultiSelecting && hoverPoint.Y() < Screen::Bottom() - ButtonPanelHeight()
+				&& shipZones.back().Contains(hoverPoint))
 		{
 			shipName = ship->GivenName() + (ship->IsParked() ? "\n" + GameData::Tooltip("parked") : "");
 			shipsTooltip.SetZone(shipZones.back());
@@ -1140,7 +1144,7 @@ void ShopPanel::DrawShipsSidebar()
 			const Sprite *icon = SpriteSet::Get(check.back() == '!' ? "ui/error" :
 					(check == "locked systems" ? "ui/lock" : "ui/warning"));
 			SpriteShader::Draw(icon, point + .5 * Point(ICON_TILE - icon->Width(), ICON_TILE - icon->Height()));
-			if(shipZones.back().Contains(hoverPoint))
+			if(!isMultiSelecting && shipZones.back().Contains(hoverPoint))
 				warningType = check;
 		}
 
@@ -1461,10 +1465,10 @@ void ShopPanel::SideSelect(Ship *ship, int clicks)
 	}
 	else if(!control)
 	{
-		// playerShips.clear(); // deferred until we know if it was a long click
+		isMultiSelecting = false;
+		playerShips.clear();
 		if(clicks > 1)
 		{
-			lastShipClickTime = -1;
 			for(const shared_ptr<Ship> &it : player.Ships())
 			{
 				if(!CanShowInSidebar(*it, player.GetPlanet()))
@@ -1478,7 +1482,6 @@ void ShopPanel::SideSelect(Ship *ship, int clicks)
 	{
 		if(clicks > 1)
 		{
-			lastShipClickTime = -1;
 			vector<Ship *> similarShips;
 			// If the ship isn't selected now, it was selected at the beginning of the whole "double click" action,
 			// because the first click was handled normally.
@@ -1509,7 +1512,6 @@ void ShopPanel::SideSelect(Ship *ship, int clicks)
 		}
 		else if(playerShips.contains(ship))
 		{
-			lastShipClickTime = -1;
 			playerShips.erase(ship);
 			if(playerShip == ship)
 				playerShip = playerShips.empty() ? nullptr : *playerShips.begin();
@@ -1519,16 +1521,64 @@ void ShopPanel::SideSelect(Ship *ship, int clicks)
 	}
 
 	playerShip = ship;
-	if (playerShips.count(playerShip))
+	playerShips.insert(playerShip);
+	CheckSelection();
+	// If a double tap selected other ships, the player can tap to change which ones.
+	if(!shift && !control)
+		isMultiSelecting = (playerShips.size() > 1);
+}
+
+
+
+void ShopPanel::TapShip(Ship *ship)
+{
+	if(!IsOwned(ship))
+		return;
+
+	lastTappedShip = ship;
+	if(!isMultiSelecting)
 	{
-		// Already here. remove it if this turns out to be a long click
-		shipToRemoveIfLongClick = ship;
+		playerShips.clear();
+		playerShips.insert(ship);
+		playerShip = ship;
+	}
+	else if(!playerShips.contains(ship))
+	{
+		playerShips.insert(ship);
+		playerShip = ship;
 	}
 	else
 	{
-		playerShips.insert(playerShip);
-		CheckSelection();
+		// At least one ship always stays selected.
+		if(playerShips.size() > 1)
+			playerShips.erase(ship);
+		if(!playerShips.contains(playerShip))
+			playerShip = *playerShips.begin();
+		isMultiSelecting = (playerShips.size() > 1);
 	}
+	CheckSelection();
+}
+
+
+
+void ShopPanel::HoldShip(Ship *ship)
+{
+	if(!IsOwned(ship))
+		return;
+
+	lastTappedShip = nullptr;
+	isMultiSelecting = true;
+	playerShips.insert(ship);
+	playerShip = ship;
+	UI::PlaySound(UI::UISound::NORMAL);
+	CheckSelection();
+}
+
+
+
+bool ShopPanel::IsOwned(const Ship *ship) const
+{
+	return ranges::any_of(player.Ships(), [ship](const shared_ptr<Ship> &it) { return it.get() == ship; });
 }
 
 

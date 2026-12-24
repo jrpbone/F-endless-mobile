@@ -556,6 +556,7 @@ bool ShipyardPanel::BuyShip(const string &name)
 	}
 
 	playerShip = &*player.Ships().back();
+	isMultiSelecting = false;
 	playerShips.clear();
 	playerShips.insert(playerShip);
 	CheckSelection();
@@ -597,6 +598,7 @@ void ShipyardPanel::SellShip(bool storeOutfits)
 	}
 	for(Ship *ship : playerShips)
 		player.SellShip(ship, storeOutfits);
+	isMultiSelecting = false;
 	playerShips.clear();
 	playerShip = nullptr;
 	for(const shared_ptr<Ship> &ship : player.Ships())

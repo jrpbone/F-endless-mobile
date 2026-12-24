@@ -186,9 +186,15 @@ protected:
 	Point dragPoint;
 	// The group of all selected, player-owned ships.
 	std::set<Ship *> playerShips;
-	// When the last click occurred, so we can measure long clicks
-	unsigned int lastShipClickTime = -1;
-	Ship* shipToRemoveIfLongClick = nullptr; // ship to remove if it turns out to be a long click
+	// Normally, tapping a ship selects only that ship. Holding one starts selecting
+	// multiple ships. Then, tapping toggles ships until only one is left.
+	bool isMultiSelecting = false;
+	// The ship icon that is being pressed, and when and where that began.
+	Ship *pressedShip = nullptr;
+	Uint32 pressTime = 0;
+	Point pressPoint;
+	// The last ship that was tapped, to recognize a double tap.
+	Ship *lastTappedShip = nullptr;
 
 	// The currently selected Ship, for the ShipyardPanel.
 	const Ship *selectedShip = nullptr;
@@ -247,6 +253,11 @@ private:
 	bool SetScrollToBottom();
 	void SideSelect(int count);
 	void SideSelect(Ship *ship, int clicks = 1);
+	// Handle a ship icon being tapped or held.
+	void TapShip(Ship *ship);
+	void HoldShip(Ship *ship);
+	// Check that the player still owns this ship.
+	bool IsOwned(const Ship *ship) const;
 	void MainAutoScroll(const std::vector<Zone>::const_iterator &selected);
 	void MainLeft();
 	void MainRight();

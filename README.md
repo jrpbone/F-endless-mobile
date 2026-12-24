@@ -49,6 +49,12 @@ On the main menu, tap **Edit Buttons**.
 
 If you move a wheel button near an edge, its options turn to stay on the screen.
 
+### Choosing ships in shops
+
+- Tap a ship icon in the outfitter or shipyard to select only that ship.
+- Hold an icon to start selecting several ships, then tap others to add or remove them. This ends when only one ship is left.
+- Drag an icon to reorder your fleet.
+
 ### Formation
 
 | Action | How |
