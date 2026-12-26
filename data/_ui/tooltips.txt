@@ -2107,6 +2107,15 @@ tip "Pay crew monthly"
 tip "Monthly pay per crew"
 	`How many credits each crew member other than yourself earns in a full month.`
 
+tip "Quick boarding"
+	`If true, boarding a ship opens the old boarding screen. If false, you fight your way through the ship yourself. Ships that have no rooms, such as drones, always use the old screen.`
+
+tip "Battle difficulty"
+	`How well the crew of a ship that you board fights.`
+
+tip "Locked captain's door"
+	`The chance that the captain of a ship that you board locks himself in, so that you must breach his door.`
+
 tip "Single save file"
 	`If true, this pilot will only be able to have a single save file at a time. You will be unable to create snapshots and the game will not create autosaves for previous days. Only your most recent landing point will be saved.`
 

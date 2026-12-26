@@ -414,6 +414,9 @@ public:
 	void Disable();
 	void Destroy();
 	void SelfDestruct();
+	// A ship that is docked to this one blew up. This ship is damaged, but it
+	// is neither destroyed nor disabled by that.
+	void DamageByDockedShip(double hullFraction);
 	void Restore();
 	bool IsDamaged() const;
 	// Recharge and repair this ship (e.g. because it has landed).

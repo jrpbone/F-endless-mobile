@@ -25,6 +25,7 @@ Endless Sky is a 2D space trading and combat game. Start with a small ship, then
 - **Protected wrecks.** A few seconds after a ship is disabled, most stray shots miss it, so you have time to board it.
 - **Jettison while boarding.** Drop cargo from the boarding screen to make space for loot.
 - **Monthly crew pay.** Salaries add up daily and are paid on the first day of the month.
+- **Boarding battles.** Board a disabled ship and fight your way to its captain in first person, loud or in stealth. Then take its parts or capture it. The old boarding screen is a game rule away.
 
 ## Controls
 

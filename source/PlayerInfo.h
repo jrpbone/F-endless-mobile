@@ -437,6 +437,12 @@ public:
 
 	void AddBoardingCasualties(const std::weak_ptr<Ship> &ship, int casualties);
 	int GetBoardingCasualties(const std::weak_ptr<Ship> &ship) const;
+	// What the crew of a ship that you boarded before knows about you: see BoardingBattle.
+	void SetBoardingState(const std::weak_ptr<Ship> &ship, int state);
+	int GetBoardingState(const std::weak_ptr<Ship> &ship) const;
+	// The men who survived the most battles. Only the battle itself understands this text.
+	const std::string &BoardingVeterans() const;
+	void SetBoardingVeterans(const std::string &veterans);
 
 
 private:
@@ -653,4 +659,6 @@ private:
 	// Death benefits may need to be paid on a per-ship basis.
 	typedef std::owner_less<std::weak_ptr<const Ship>> Comp;
 	std::map<std::weak_ptr<Ship>, int, Comp> boardingCasualties;
+	std::map<std::weak_ptr<Ship>, int, Comp> boardingStates;
+	std::string boardingVeterans;
 };

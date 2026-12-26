@@ -229,6 +229,20 @@ public class BoardActivity extends Activity
             ESActivity.battleTries = 0;
         }
 
+        // A checkpoint. If the page is closed by Android, the next one goes on from there.
+        @JavascriptInterface
+        public void save(String text)
+        {
+            ESActivity.battleSave = text == null ? "" : text;
+        }
+
+        @JavascriptInterface
+        public String load()
+        {
+            String save = ESActivity.battleSave;
+            return save == null ? "" : save;
+        }
+
         @JavascriptInterface
         public void finish(final String result)
         {
@@ -289,6 +303,14 @@ public class BoardActivity extends Activity
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail)
         {
             Log.e(TAG, "The battle stopped, crashed: " + detail.didCrash());
+            // The game itself is still there, so open the battle again. It goes on from the
+            // last checkpoint, or starts again on a small ship.
+            if (!finished && ESActivity.battleRequest != null && ++ESActivity.battleCrashes <= 2)
+            {
+                finished = true;
+                finish();
+                return true;
+            }
             done("result error\nwhy \"" + (detail.didCrash() ? "it crashed" : "out of memory") + "\"\n");
             return true;
         }

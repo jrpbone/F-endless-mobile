@@ -17,6 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Panel.h"
 
+#include "BoardingBattle.h"
 #include "CaptureOdds.h"
 #include "ScrollBar.h"
 #include "Tooltip.h"
@@ -138,6 +139,15 @@ private:
 
 	// Show how the battle inside the ship ended.
 	void EndBattle(const std::string &text);
+	void StartBattle();
+	// Take some of an item in the list of plunder. The item stays in the list.
+	int TakePlunder(Plunder &item, int count);
+	// The ship is yours, and nobody aboard fights anymore.
+	void FinishCapture();
+	// Capture a ship whose crew was beaten, and share the people between the ships.
+	void TakeOver(int joined);
+	// Go back to space, and pay what is due.
+	void Close();
 
 
 private:
@@ -179,6 +189,11 @@ private:
 
 	// Whether or not the ship can be captured.
 	bool canCapture = false;
+	std::string whyNoCapture;
+	// What the crew of this ship knows about you.
+	int boardingState = 0;
+	// Messages for the player who is back in space.
+	std::vector<std::string> report;
 
 	// If the player boarded this ship multiple times, remember how many casualties
 	// occurred on previous boardings.

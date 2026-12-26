@@ -367,6 +367,8 @@ void PlayerInfo::Load(const filesystem::path &path, const shared_ptr<PilotProfil
 			isCloaking = true;
 		else if(key == "playtime" && hasValue)
 			playTime = child.Value(1);
+		else if(key == "boarding veterans" && hasValue)
+			boardingVeterans = child.Token(1);
 		else if(key == "idle time" && hasValue)
 			idleTime = child.Value(1);
 		else if(key == "travel" && hasValue)
@@ -1934,6 +1936,7 @@ void PlayerInfo::Land(UI &ui)
 	freshlyLoaded = false;
 	flagship.reset();
 	boardingCasualties.clear();
+	boardingStates.clear();
 }
 
 
@@ -5149,6 +5152,35 @@ int PlayerInfo::GetBoardingCasualties(const weak_ptr<Ship> &ship) const
 
 
 
+void PlayerInfo::SetBoardingState(const weak_ptr<Ship> &ship, int state)
+{
+	boardingStates[ship] = state;
+}
+
+
+
+int PlayerInfo::GetBoardingState(const weak_ptr<Ship> &ship) const
+{
+	auto it = boardingStates.find(ship);
+	return it == boardingStates.end() ? 0 : it->second;
+}
+
+
+
+const string &PlayerInfo::BoardingVeterans() const
+{
+	return boardingVeterans;
+}
+
+
+
+void PlayerInfo::SetBoardingVeterans(const string &veterans)
+{
+	boardingVeterans = veterans;
+}
+
+
+
 void PlayerInfo::Autosave() const
 {
 	if(!CanBeSaved() || filePath.length() < 4 || pilot->GetGamerules().SingleSaveFile())
@@ -5196,6 +5228,8 @@ void PlayerInfo::Save(DataWriter &out) const
 	if(planet && planet->CanUseServices())
 		out.Write("clearance");
 	out.Write("playtime", playTime);
+	if(!boardingVeterans.empty())
+		out.Write("boarding veterans", boardingVeterans);
 	out.Write("idle time", idleTime);
 	// This flag is set if the player must leave the planet immediately upon
 	// entering their ship (i.e. because a mission forced them to take off).

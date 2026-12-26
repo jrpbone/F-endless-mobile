@@ -3413,6 +3413,17 @@ void Ship::SelfDestruct()
 
 
 
+void Ship::DamageByDockedShip(double hullFraction)
+{
+	if(IsDestroyed())
+		return;
+	levels.shields = 0.;
+	const double least = min(levels.hull, minimumHull + .1 * (MaxHull() - minimumHull));
+	levels.hull = max(least, levels.hull - hullFraction * MaxHull());
+}
+
+
+
 void Ship::Restore()
 {
 	levels.hull = 0.;

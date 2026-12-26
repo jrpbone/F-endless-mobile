@@ -115,6 +115,9 @@ const string Gamerules::PROTECT_DISABLED_HIT_CHANCE = "protect disabled hit chan
 const string Gamerules::PROTECT_DISABLED_OWN_HIT_CHANCE = "protect disabled own hit chance";
 const string Gamerules::MONTHLY_CREW_PAY = "monthly crew pay";
 const string Gamerules::MONTHLY_CREW_PAY_AMOUNT = "monthly crew pay amount";
+const string Gamerules::QUICK_BOARDING = "quick boarding";
+const string Gamerules::BOARDING_DIFFICULTY = "boarding difficulty";
+const string Gamerules::BOARDING_LOCKED_DOOR = "boarding locked door";
 
 
 
@@ -1201,6 +1204,49 @@ Gamerules::Gamerules()
 		return std::nullopt;
 	});
 
+	settings[QUICK_BOARDING] = Setting::TrueFalse("Quick boarding");
+	settings[QUICK_BOARDING].SetOnToggleFunc([this](UI *) -> void {
+		storage.quickBoarding = !storage.quickBoarding;
+	});
+	settings[QUICK_BOARDING].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.quickBoarding = preset.storage.quickBoarding;
+		return storage.quickBoarding;
+	});
+
+	settings[BOARDING_DIFFICULTY] = Setting::List("Battle difficulty", {"easy", "normal", "hard"});
+	settings[BOARDING_DIFFICULTY].SetDisplayFunc([this]() -> pair<string, bool> {
+		static const string NAME[] = {"easy", "normal", "hard"};
+		return make_pair(NAME[static_cast<int>(GetBoardingDifficulty())], !QuickBoarding());
+	});
+	settings[BOARDING_DIFFICULTY].SetOnToggleFunc([this](UI *) -> void {
+		storage.boardingDifficulty = static_cast<BoardingDifficulty>(settings[BOARDING_DIFFICULTY].Index());
+	});
+	settings[BOARDING_DIFFICULTY].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.boardingDifficulty = preset.storage.boardingDifficulty;
+		return static_cast<int>(storage.boardingDifficulty);
+	});
+
+	settings[BOARDING_LOCKED_DOOR] = Setting::Unique("Locked captain's door");
+	settings[BOARDING_LOCKED_DOOR].SetDisplayFunc([this]() -> pair<string, bool> {
+		return make_pair(Format::Percentage(storage.boardingLockedDoor, 2), !QuickBoarding());
+	});
+	settings[BOARDING_LOCKED_DOOR].SetOnToggleFunc([this](UI *ui) -> void {
+		if(!ui)
+			return;
+		string message = "How likely is it that the captain of a ship you board locks himself in? (0 to 100.)";
+		auto validate = [](double value) -> bool { return value >= 0. && value <= 100.; };
+		ui->Push(DialogPanel::RequestDoubleWithValidation(
+			[this](double value) -> void { storage.boardingLockedDoor = value * .01; },
+			validate, message, storage.boardingLockedDoor * 100.));
+	});
+	settings[BOARDING_LOCKED_DOOR].SetConditionFunc([this]() -> int {
+		return storage.boardingLockedDoor * 1000;
+	});
+	settings[BOARDING_LOCKED_DOOR].SetResetRuleFunc([this](const Gamerules &preset) -> optional<int> {
+		storage.boardingLockedDoor = preset.storage.boardingLockedDoor;
+		return std::nullopt;
+	});
+
 	settings[TAKE_OFF_PROTECTION] = Setting::List("Take off protection", {"off", "loose", "strict"});
 	settings[TAKE_OFF_PROTECTION].SetOnToggleFunc([this](UI *) -> void {
 		storage.takeOffProtection = static_cast<TakeOffProtection>(settings[TAKE_OFF_PROTECTION].Index());
@@ -1461,6 +1507,22 @@ void Gamerules::Load(const DataNode &node)
 			storage.monthlyCrewPay = child.BoolValue(1);
 		else if(key == MONTHLY_CREW_PAY_AMOUNT)
 			storage.monthlyCrewPayAmount = max<int>(0, child.Value(1));
+		else if(key == QUICK_BOARDING)
+			storage.quickBoarding = child.BoolValue(1);
+		else if(key == BOARDING_DIFFICULTY)
+		{
+			const string &value = child.Token(1);
+			if(value == "easy")
+				storage.boardingDifficulty = BoardingDifficulty::EASY;
+			else if(value == "normal")
+				storage.boardingDifficulty = BoardingDifficulty::NORMAL;
+			else if(value == "hard")
+				storage.boardingDifficulty = BoardingDifficulty::HARD;
+			else
+				child.PrintTrace("Skipping unrecognized value for gamerule:");
+		}
+		else if(key == BOARDING_LOCKED_DOOR)
+			storage.boardingLockedDoor = clamp(child.Value(1), 0., 1.);
 		else
 			storage.miscRules[key] = child.IsNumber(1) ? child.Value(1) : child.BoolValue(1);
 	}
@@ -1644,6 +1706,19 @@ void Gamerules::Save(DataWriter &out, const Gamerules &preset) const
 			out.Write(MONTHLY_CREW_PAY, storage.monthlyCrewPay ? 1 : 0);
 		if(storage.monthlyCrewPayAmount != preset.storage.monthlyCrewPayAmount)
 			out.Write(MONTHLY_CREW_PAY_AMOUNT, storage.monthlyCrewPayAmount);
+		if(storage.quickBoarding != preset.storage.quickBoarding)
+			out.Write(QUICK_BOARDING, storage.quickBoarding ? 1 : 0);
+		if(storage.boardingDifficulty != preset.storage.boardingDifficulty)
+		{
+			if(storage.boardingDifficulty == BoardingDifficulty::EASY)
+				out.Write(BOARDING_DIFFICULTY, "easy");
+			else if(storage.boardingDifficulty == BoardingDifficulty::NORMAL)
+				out.Write(BOARDING_DIFFICULTY, "normal");
+			else
+				out.Write(BOARDING_DIFFICULTY, "hard");
+		}
+		if(storage.boardingLockedDoor != preset.storage.boardingLockedDoor)
+			out.Write(BOARDING_LOCKED_DOOR, storage.boardingLockedDoor);
 		if(storage.takeOffProtection != preset.storage.takeOffProtection)
 		{
 			if(storage.takeOffProtection == TakeOffProtection::OFF)
@@ -2195,6 +2270,27 @@ int Gamerules::MonthlyCrewPayAmount() const
 
 
 
+bool Gamerules::QuickBoarding() const
+{
+	return storage.quickBoarding;
+}
+
+
+
+Gamerules::BoardingDifficulty Gamerules::GetBoardingDifficulty() const
+{
+	return storage.boardingDifficulty;
+}
+
+
+
+double Gamerules::BoardingLockedDoor() const
+{
+	return storage.boardingLockedDoor;
+}
+
+
+
 bool Gamerules::operator==(const Gamerules &other) const
 {
 	return name == other.name && storage == other.storage;
@@ -2214,6 +2310,8 @@ void Gamerules::SyncSettings()
 	settings[LOCK_ON_CAPTURE].SetIndex(LockOnCapture());
 	settings[PROTECT_DISABLED].SetIndex(ProtectDisabledShips());
 	settings[MONTHLY_CREW_PAY].SetIndex(MonthlyCrewPay());
+	settings[QUICK_BOARDING].SetIndex(QuickBoarding());
+	settings[BOARDING_DIFFICULTY].SetIndex(static_cast<int>(GetBoardingDifficulty()));
 	settings[FRIENDLY_FIRE_CARRIER_EXCEPTION].SetIndex(FriendlyFireCarrierException());
 	settings[CROSSFIRE_DISABLED_ONLY].SetIndex(CrossfireDisabledOnly(false));
 	settings[CROSSFIRE_DISABLED_ONLY_CARRIED].SetIndex(CrossfireDisabledOnly(true));

@@ -39,6 +39,9 @@ public class ESActivity extends SDLActivity
     static volatile String battleResult = null;
     // How many times this battle was opened without ever getting ready.
     static volatile int battleTries = 0;
+    // Where to go on if Android closes the battle, and how often that happened.
+    static volatile String battleSave = "";
+    static volatile int battleCrashes = 0;
     // The ships that have rooms to fight in.
     private Set<String> battleShips = null;
 
@@ -71,6 +74,8 @@ public class ESActivity extends SDLActivity
         battleResult = null;
         battleRequest = request;
         battleTries = 0;
+        battleSave = "";
+        battleCrashes = 0;
         runOnUiThread(new Runnable()
         {
             @Override
