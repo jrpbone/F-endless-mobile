@@ -8,6 +8,25 @@ Copyright: Michael Zahniser <mzahniser@gmail.com>
            endless-sky contributors (see credits.txt and changelog)
 License: GPL-3+
 
+Files: android/app/src/main/assets/battle/*
+Copyright: John Ralph P. Bone
+           Team Xonotic and contributors (models, textures and sounds)
+           Michael Zahniser and Endless Sky contributors (interface art and ship pictures)
+License: GPL-3+
+Comment: The models, textures and sounds are taken from or based on those of
+ Xonotic (https://xonotic.org), which is licensed under the GPL, version 2 or later.
+ The landscape pictures on the walls are by @harro.eu, and licensed under
+ CC-BY-SA-4.0.
+
+Files: android/app/src/main/assets/battle/three.min.js
+Copyright: 2010-2023 Three.js authors
+License: Expat
+
+Files: android/app/src/main/assets/battle/ubuntu-*
+Copyright: 2010-2011 Canonical Ltd.
+License: Ubuntu-font-licence-1.0
+Comment: See ubuntu-license.txt in the same folder.
+
 Files: images/*
 Copyright: Michael Zahniser <mzahniser@gmail.com>
 License: CC-BY-SA-4.0

@@ -95,6 +95,7 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/BankPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/shader/BatchDrawList.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/shader/BatchShader.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/BoardingBattle.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/BoardingPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Body.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/BookEntry.cpp

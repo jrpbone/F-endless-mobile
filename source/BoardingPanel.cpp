@@ -17,6 +17,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "text/Alignment.h"
 #include "audio/Audio.h"
+#include "BoardingBattle.h"
 #include "CargoHold.h"
 #include "Depreciation.h"
 #include "DialogPanel.h"
@@ -35,6 +36,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PlayerInfo.h"
 #include "Preferences.h"
 #include "Random.h"
+#include "Screen.h"
 #include "Ship.h"
 #include "ShipEvent.h"
 #include "ShipInfoPanel.h"
@@ -120,6 +122,9 @@ BoardingPanel::BoardingPanel(PlayerInfo &player, const shared_ptr<Ship> &victim)
 	Rectangle plunderTableInner = boarding->GetBox("plunder table: inner");
 	scroll.SetDisplaySize(plunderTableInner.Height());
 	scroll.SetMaxValue(max(0., 20. * plunder.size()));
+
+	if(BoardingBattle::IsAvailable(*victim))
+		battle = BattleState::WAITING;
 }
 
 
@@ -134,6 +139,23 @@ BoardingPanel::~BoardingPanel()
 void BoardingPanel::Step()
 {
 	scroll.Step();
+
+	if(battle == BattleState::NONE)
+		return;
+
+	// Let the empty screen be drawn first, so that this panel is not seen before the battle.
+	if(battle == BattleState::WAITING)
+	{
+		if(++battleStep < 3)
+			return;
+		battle = BattleState::RUNNING;
+		BoardingBattle::Start(*you, *victim);
+		return;
+	}
+
+	const string result = BoardingBattle::Poll();
+	if(!result.empty())
+		EndBattle(result);
 }
 
 
@@ -141,6 +163,15 @@ void BoardingPanel::Step()
 // Draw the panel.
 void BoardingPanel::Draw()
 {
+	if(battle != BattleState::NONE)
+	{
+		FillShader::Fill(Point(), Screen::Dimensions(), Color(0.f, 1.f));
+		const Font &font = FontSet::Get(18);
+		const string text = "Boarding the " + victim->GivenName() + "...";
+		font.Draw(text, Point(-.5 * font.Width(text), -.5 * font.Height()), *GameData::Colors().Get("medium"));
+		return;
+	}
+
 	// Draw a translucent black scrim over everything beneath this panel.
 	DrawBackdrop();
 
@@ -275,6 +306,17 @@ void BoardingPanel::Draw()
 // Handle key presses or button clicks that were mapped to key presses.
 bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
+	if(battle != BattleState::NONE)
+	{
+		// The battle covers the game, so this only happens if it did not open.
+		if(key == SDLK_ESCAPE || key == SDLK_AC_BACK)
+		{
+			BoardingBattle::Cancel();
+			battle = BattleState::NONE;
+		}
+		return true;
+	}
+
 	if((key == 'd' || key == 'x' || key == SDLK_ESCAPE || key == SDLK_AC_BACK || (key == 'w' && (mod & (KMOD_CTRL | KMOD_GUI)))) && CanExit())
 	{
 		const Gamerules &rules = GameData::GetGamerules();
@@ -657,6 +699,9 @@ bool BoardingPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 // Handle mouse clicks.
 bool BoardingPanel::Click(int x, int y, MouseButton button, int clicks)
 {
+	if(battle != BattleState::NONE)
+		return true;
+
 	if(scroll.Scrollable() && scrollBar.SyncClick(scroll, x, y, button, clicks))
 		return true;
 
@@ -692,6 +737,9 @@ bool BoardingPanel::Hover(int x, int y)
 // Allow dragging of the plunder list.
 bool BoardingPanel::Drag(double dx, double dy)
 {
+	if(battle != BattleState::NONE)
+		return true;
+
 	if(scroll.Scrollable() && scrollBar.SyncDrag(scroll, dx, dy))
 		return true;
 
@@ -1013,6 +1061,37 @@ void BoardingPanel::Jettison(int count)
 	if(loss)
 		Messages::Add({"You jettisoned " + Format::CreditString(loss) + " worth of cargo.",
 			GameData::MessageCategories().Get("normal")});
+}
+
+
+
+// For now the battle does not change anything: the ship can still be boarded the usual way.
+void BoardingPanel::EndBattle(const string &text)
+{
+	battle = BattleState::NONE;
+	const BoardingBattle::Result result(text);
+	if(result.outcome == "error")
+	{
+		AddMessage("The battle could not be opened" + (result.why.empty() ? "." : ": " + result.why + "."));
+		return;
+	}
+	if(result.outcome == "cancel")
+		return;
+
+	string message = "Test battle: ";
+	if(result.outcome == "capture")
+		message += "you captured the ship.";
+	else if(result.outcome == "steal")
+		message += "you took its parts.";
+	else if(result.outcome == "blown")
+		message += "the ship blew up.";
+	else if(result.outcome == "dead")
+		message += "you died.";
+	else
+		message += "you left the ship.";
+	AddMessage(message);
+	AddMessage("You lost " + to_string(result.lost) + " men and beat " + to_string(result.fallen) + " enemies.");
+	AddMessage("Nothing has changed yet.");
 }
 
 

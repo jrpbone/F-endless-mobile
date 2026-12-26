@@ -136,6 +136,9 @@ private:
 	bool SelectCargo(const std::string &item);
 	void Jettison(int count);
 
+	// Show how the battle inside the ship ended.
+	void EndBattle(const std::string &text);
+
 
 private:
 	PlayerInfo &player;
@@ -152,6 +155,15 @@ private:
 	ScrollVar<double> scroll;
 	ScrollBar scrollBar;
 	Tooltip tooltip;
+
+	// The battle inside the ship covers this panel until it is over.
+	enum class BattleState : int_fast8_t {
+		NONE = 0,
+		WAITING,
+		RUNNING
+	};
+	BattleState battle = BattleState::NONE;
+	int battleStep = 0;
 
 	bool playerDied = false;
 	bool isCapturing = false;

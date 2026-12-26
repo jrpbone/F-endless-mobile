@@ -31,6 +31,8 @@ target_sources(EndlessSkyLib PRIVATE
 	AsteroidField.h
 	BankPanel.cpp
 	BankPanel.h
+	BoardingBattle.cpp
+	BoardingBattle.h
 	BoardingPanel.cpp
 	BoardingPanel.h
 	Body.cpp

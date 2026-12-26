@@ -6,6 +6,8 @@ import android.content.Intent;
 import java.io.OutputStream;
 import java.io.InputStream;
 import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import android.net.Uri;
 import java.io.IOException;
 import android.app.Activity;
@@ -20,6 +22,9 @@ import android.database.Cursor;
 
 import android.util.Log;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
     SDL Activity.
 */
@@ -28,6 +33,91 @@ public class ESActivity extends SDLActivity
     static int SAVE_FILE = 1;
     static int GET_FILE = 2;
     static int UNZIP_PLUGIN = 3;
+
+    // The battle that is being fought, if any. It has a result once it is over.
+    static volatile String battleRequest = null;
+    static volatile String battleResult = null;
+    // How many times this battle was opened without ever getting ready.
+    static volatile int battleTries = 0;
+    // The ships that have rooms to fight in.
+    private Set<String> battleShips = null;
+
+    // Can this ship be fought in?
+    protected boolean hasBattle(String ship)
+    {
+        if (battleShips == null)
+        {
+            battleShips = new HashSet<String>();
+            try
+            {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(getAssets().open("battle/ships.txt"), "UTF-8"));
+                String line;
+                while ((line = reader.readLine()) != null)
+                    if (!line.isEmpty())
+                        battleShips.add(line);
+                reader.close();
+            }
+            catch(IOException e)
+            {
+                Log.e("ES-Battle", "No list of ships", e);
+            }
+        }
+        return battleShips.contains(ship);
+    }
+
+    // Open the battle. The game waits until pollBattle returns something.
+    protected void startBattle(String request)
+    {
+        battleResult = null;
+        battleRequest = request;
+        battleTries = 0;
+        runOnUiThread(new Runnable()
+        {
+            @Override
+            public void run() { showBattle(); }
+        });
+    }
+
+    // The result of the battle, or null while it is still being fought.
+    protected String pollBattle()
+    {
+        String result = battleResult;
+        if (result != null)
+        {
+            battleRequest = null;
+            battleResult = null;
+        }
+        return result;
+    }
+
+    // Forget the battle. The old boarding screen takes over.
+    protected void cancelBattle()
+    {
+        battleRequest = null;
+        battleResult = null;
+    }
+
+    private void showBattle()
+    {
+        try
+        {
+            startActivity(new Intent(this, BoardActivity.class));
+        }
+        catch(RuntimeException e)
+        {
+            Log.e("ES-Battle", "The battle did not open", e);
+            battleResult = "result error\nwhy \"it did not open\"\n";
+        }
+    }
+
+    // Somebody who comes back to the game in the middle of a battle goes on fighting.
+    @Override
+    protected void onResume()
+    {
+        super.onResume();
+        if (battleRequest != null && battleResult == null)
+            showBattle();
+    }
 
     protected String[] getLibraries()
     {
