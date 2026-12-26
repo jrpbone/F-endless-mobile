@@ -2,6 +2,8 @@ package com.github.thewierdnut.endless_mobile;
 
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -13,6 +15,7 @@ import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -160,8 +163,43 @@ public class BoardActivity extends Activity
     @Override
     public void onBackPressed()
     {
-        if (web != null)
-            web.evaluateJavascript("window.ESBack&&ESBack()", null);
+        if (web == null)
+            return;
+        // If the battle is stuck it does not answer, and then the player can still leave.
+        final boolean[] answered = new boolean[1];
+        web.evaluateJavascript("window.ESBack&&ESBack()", new ValueCallback<String>()
+        {
+            @Override
+            public void onReceiveValue(String value) { answered[0] = true; }
+        });
+        web.postDelayed(new Runnable()
+        {
+            @Override
+            public void run()
+            {
+                if (!answered[0] && !finished && !isFinishing())
+                    askToLeave();
+            }
+        }, 3000);
+    }
+
+    private void askToLeave()
+    {
+        new AlertDialog.Builder(this)
+            .setMessage("The battle does not react anymore. Go back to space?")
+            .setPositiveButton("Go back", new DialogInterface.OnClickListener()
+            {
+                @Override
+                public void onClick(DialogInterface dialog, int which)
+                {
+                    // The stuck page would still be there in the next battle.
+                    if (web != null && Build.VERSION.SDK_INT >= 29 && web.getWebViewRenderProcess() != null)
+                        web.getWebViewRenderProcess().terminate();
+                    done("result error\nwhy \"it stopped reacting\"\n");
+                }
+            })
+            .setNegativeButton("Wait", null)
+            .show();
     }
 
     // The battle is over. Hand over the result, and go back to space.
